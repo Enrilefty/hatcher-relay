@@ -2,7 +2,7 @@
 
 Move work between **Claude Code, Codex, Cursor, Gemini CLI and OpenCode**. Review selected messages, make a local summary and attach reusable project notes before starting a new conversation.
 
-**[Download for Windows x64](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay.exe)** · [Offline HTML](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay.html) · [CLI](#command-line) · [Examples](examples) · [MIT](LICENSE)
+**[Download for Windows x64](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay.exe)** · [Offline HTML](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay.html) · [macOS and Linux](#macos-and-linux) · [CLI](#command-line) · [Examples](examples) · [MIT](LICENSE)
 
 ![Reviewing a sample Claude Code session before launching Codex on Windows](docs/desktop.png)
 
@@ -36,7 +36,35 @@ See the [Windows third-party notices](https://github.com/HatcherLabs/hatcher-rel
 3. Select the messages you want, choose a character budget and edit the preview. If a conversation is long, inspect omissions before copying.
 4. Copy the preview and paste it into a new session in the intended project. The download button saves Markdown instead.
 
-Relay leaves the original conversation alone. It does not reconstruct native session history, transfer running processes, move code, grant permissions or call a model to summarize text.
+Relay leaves the original conversation alone. It does not reconstruct native session history, transfer running processes, move code or grant permissions. Smart handoff runs without a model.
+
+## macOS and Linux
+
+[Download the portable companion](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay-macOS-Linux.tar.gz). Extract the archive, open a terminal in the extracted folder and use Node.js 22 or newer.
+
+```sh
+sh Relay.command
+```
+
+The launcher opens the app in your browser. If it does not open, use the local link printed in the terminal. Stop it with Ctrl+C. Each launch uses a new loopback port and private URL. Keep that URL private. This edition uses manual file import, paste, copy and Markdown export. Automatic session discovery and direct launches from the graphical interface are Windows features. The portable launcher was checked on Linux under WSL. macOS testing is welcome.
+
+## Review and history
+
+Switch between light and dark themes with the sun or moon in the header. The estimate uses about four characters per token. Savings compare the preview with the same selected excerpts before budget trimming, including attached project notes. Actual token counts depend on the language and model.
+
+**Save to history** keeps one preview in the current window. Open the history arrow to search, restore or forget saved copies. Clear resets the active selection and keeps saved previews. Closing the window discards the history. Export and import a plain JSON file to keep up to 20 previews across launches. Exports include edited text, so keep them private. Restoring a handoff opens an import and requires a fresh project selection before a Windows launch.
+
+![Relay in dark mode with a sample handoff](docs/review.png)
+
+## Optional local Ollama summary
+
+In Windows or the portable companion, load a sample, inspect the preview, select **Ollama**, enter the name of an installed local GGUF model and press **Generate**. Read the candidate before choosing **Use summary**. A failed request leaves the original intact. The standalone HTML has no Ollama connection.
+
+```sh
+node relay.mjs preview examples/claude.jsonl --to codex --ollama llama3.2
+```
+
+Only use a trusted Ollama service on `127.0.0.1:11434` with [cloud features disabled](https://docs.ollama.com/faq). Relay checks model metadata before sending the filtered preview to [generate](https://docs.ollama.com/api/generate). It rejects cloud names and reported remote models, does not install models, and has no hosted fallback. Filtering can miss sensitive content. Review the input and model output. A model may omit details or invent results. The CLI flag is available for preview only.
 
 ## Smart handoff and project memory
 

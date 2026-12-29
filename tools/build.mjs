@@ -7,10 +7,10 @@ const code=[
   'const samples='+JSON.stringify(sample).replaceAll('<','\\u003c')+';',
   read('lib/brief.mjs').replace(/^export /gm,''),
   read('lib/transfer.mjs').replace(/^import .*;$/gm,'').replace(/^export /gm,''),
-  read('web/ui.js'), read('web/desktop.js'), read('web/memory.js'), 'render(); if(desktop) initDesktop();'
+  read('web/ui.js'), read('web/desktop.js'), read('web/memory.js'), '/*COMPANION*/', read('web/review.js'), 'render(); if(desktop) initDesktop();'
 ].join('\n');
 const page=read('web/page.html')
-  .replace('/*STYLE*/',()=>read('web/style.css')+read('web/desktop.css'))
+  .replace('/*STYLE*/',()=>read('web/style.css')+read('web/desktop.css')+read('web/review.css'))
   .replace('/*APP*/',()=>code);
 const out='Hatcher-Relay.html';
 if(process.argv.includes('--check')) {

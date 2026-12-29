@@ -1,0 +1,25 @@
+#theme,#archive{font:24px/1 "Segoe UI Symbol",sans-serif;width:34px;border-radius:10px}
+#archive{font-size:27px}
+#reviewBar{display:flex;align-items:center;padding:0 20px 10px;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+#estimate{margin-right:auto;font-variant-numeric:tabular-nums}
+#modelDialog input,#searchShelf{background:transparent;color:inherit;width:100%;margin:12px 0;font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px}
+#modelDialog label{display:block;margin-top:12px;font-weight:600}
+#candidate{height:30vh;margin:12px 0}
+#savedRows{max-height:40vh;overflow:auto}
+#savedRows>div{display:flex;gap:8px;margin:6px 0}
+#savedRows button{padding:10px;font-size:14px}
+#savedRows button:first-child{flex:1;justify-content:start;text-align:left}
+#shelfNote,#modelNote{font-size:14px;color:var(--muted)}
+.dark{color-scheme:dark;--ink:#eef5ff;--muted:#a9bad0;--blue:#245ecb;--line:#304258;--sky:#13283e;--base:#0b121e;--surface:#121e2d;--link:#91c7ff}
+.dark body{background:var(--base)}
+.dark :is(header,.route,.panel,dialog,button,select,input,textarea,.historyRow,#destination,#copy.compact,#sample:hover){color:var(--ink);background:var(--surface);border-color:var(--line)}
+.dark :is(.tabs,.modes,#editor,#messages,.find input,#notes,#memoryNotes,#candidate){background:var(--base);color:var(--ink);border-color:var(--line)}
+.dark :is(#empty,footer,.route span,.paths,.historyRow small,.historyRow time,#notice,#project,.excerpt,#chars,.guide p,#agents button){color:var(--muted)}
+.dark :is(.link,summary,#status,#messages b,#selectedOnly[aria-pressed=true],#agents [aria-pressed=true],.modes [aria-pressed=true],#copy.compact,#drop i){color:var(--link)}
+.dark :is(button:enabled:hover,summary:hover,.route strong select:hover:enabled,#messages label:hover,.modes [aria-pressed=true],#agents [aria-pressed=true],#selectedOnly[aria-pressed=true],#drop.active){background:var(--sky)}
+.dark :is(.tabs [aria-pressed=true],#launch,#copy:not(.compact),#use,#attachMemory){background:#265fd0;color:white}
+.dark :is(#filters,#cut,#status.error){color:#f3c790;background:#30261c}
+.dark #messages mark{background:#ffdf75;color:#241e0b}
+.dark .brand path{stroke:#78adff}
+.dark .guide input::placeholder,.dark textarea::placeholder,.dark .find input::placeholder{color:var(--muted)}
+@media(max-width:540px){.local{display:none}.brand{margin-right:auto}header .wrap{gap:4px}#theme,#archive,#help{width:32px}#reviewBar{gap:6px;padding:4px 12px}.guide{padding:15px}}

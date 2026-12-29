@@ -88,6 +88,14 @@ sealed class RelayWindow : Form
     {
         string? kind=req.GetProperty("kind").GetString();
         switch (kind) {
+            case "ollama":
+                try {
+                    var summary=await LocalModel.Generate(req.GetProperty("model").GetString(),req.GetProperty("preview").GetString());
+                    Reply(new {kind="summary",summary});
+                } catch {
+                    Reply(new {kind="summary",summary=""});
+                }
+                break;
             case "scan":
                 sessions=await Task.Run(profiles.Scan);
                 openKey=null; folder=null;

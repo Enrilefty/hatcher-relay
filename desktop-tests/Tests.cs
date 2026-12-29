@@ -29,6 +29,7 @@ internal static class RelayTests
         string temp=Directory.CreateTempSubdirectory("relay-test-").FullName;
         try {
             var dir=Directory.CreateDirectory(Path.Combine(temp,"project with spaces")).FullName;
+            Check(ModelFixture.Verify(),"local model summary and rejection of remote metadata");
             string codex=Directory.CreateDirectory(Path.Combine(temp,"sessions","2026","12","01")).FullName;
             string claude=Directory.CreateDirectory(Path.Combine(temp,"projects","project")).FullName;
             string agents=Directory.CreateDirectory(Path.Combine(claude,"id","subagents")).FullName;

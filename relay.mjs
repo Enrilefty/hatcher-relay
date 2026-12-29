@@ -3,7 +3,8 @@ import {parseArgs} from 'node:util';
 import {readFileSync,statSync,writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {createInterface} from 'node:readline/promises';
-import {agents,compose,parseSession,maxBytes,other,suggested} from './lib/transfer.mjs';
+import {summarize} from './lib/model.mjs';
+import {agents,modelHandoff,compose,parseSession,maxBytes,other,suggested} from './lib/transfer.mjs';
 import {discover,executable} from './lib/local.mjs';
 import {read} from './vendor/agent-skills/base.mjs';
 import {compare,capture,persist,root} from './vendor/agent-skills/state.mjs';
@@ -15,6 +16,7 @@ const help = [
   '',
   '  node relay.mjs list --from codex|claude',
   '  node relay.mjs preview FILE [--from AGENT] [--to AGENT] [--out NEW.md]',
+  '  Add --ollama MODEL to preview for an optional local Ollama summary.',
   '  node relay.mjs start FILE --to AGENT [--from AGENT]',
   '  Add --smart for a local brief and --memory FILE for reviewed project notes.',
   '  node relay.mjs save DRAFT.json --out NEW_FOLDER',
@@ -33,7 +35,7 @@ async function main() {
   if (!cmd || ['help','--help','-h'].includes(cmd)) return console.log(help);
   const flags=new Map([
     ['list',['from']], ['save',['out']],['check',['runs','live','ci','snapshot']],
-    ['preview',['from','to','select','limit','runs','out','list-messages','smart','memory']],
+    ['preview',['from','to','select','limit','runs','out','list-messages','smart','memory','ollama']],
     ['start',['from','to','select','limit','runs','smart','memory']]
   ]);
   if(!flags.has(cmd)) throw Error('Unknown command. Run with --help.');
@@ -104,7 +106,8 @@ async function main() {
     memory=new TextDecoder('utf-8',{fatal:true}).decode(readFileSync(opt.memory));
     if(memory.includes('\0'))throw Error('Use plain text project memory.');
   }
-  const {prompt,shortened}=compose({entries,source,target,selected,limit:Number(opt.limit||12000),evidence,smart:opt.smart,memory});
+  let {prompt,shortened}=compose({entries,source,target,selected,limit:Number(opt.limit||12000),evidence,smart:opt.smart,memory});
+  if(opt.ollama)prompt=modelHandoff(await summarize(opt.ollama,prompt),source,target,Number(opt.limit||12000));
   console.error(selected.size+'/'+entries.length+' selected | '+masked+' filtered | '+malformed+' malformed | '+skipped+' omitted'+(shortened?' | shortened':''));
   if(opt.out) {
     writeFileSync(opt.out,prompt+'\n',{mode:0o600,flag:'wx'});

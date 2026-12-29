@@ -64,6 +64,7 @@ function direction(){
   get('copy').lastElementChild.textContent='Copy for '+agents[destination];
 }
 function countChars(){
+  updateEstimate();
   get('chars').textContent=editor.value.length.toLocaleString('en-US')+' chars';
   if(desktop) updateLaunch();
   get('copy').disabled=get('download').disabled=!editor.value.trim();
@@ -81,6 +82,7 @@ function render(){
     memoryLabel();
     const result=compose({entries:session.entries,source,target:destination,selected,smart,memory,limit:Number(get('budget').value)});
     editor.value=result.prompt;
+    baseline=smart?compose({entries:session.entries,source,target:destination,selected,memory}).originalLength:result.originalLength;
     get('cut').textContent=result.shortened?'Middle omitted':'';
     updateSelection();
   } else editor.value='';

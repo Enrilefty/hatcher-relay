@@ -97,6 +97,7 @@ function updateLaunch() {
 function receive({data}) {
   waiting=false;document.body.classList.remove('waiting');get('refresh').disabled=false;
   message();
+  if(data.kind==='summary') finishSummary(data.summary);
   if(data.kind==='error'){
     if(memoryDialog.open)noteStatus(data.error);
     else message(data.error,true);
@@ -145,7 +146,7 @@ function initDesktop(){
   };
   document.querySelector('.local').textContent='Local sessions';
   document.querySelector('footer span').lastChild.textContent='Preview locally. Transfer sends only the preview.';
-  document.querySelector('.guide').firstElementChild.textContent='Select a local session, review the project folder and edit the handoff. Transfer opens an interactive CLI in that project. Your agent may contact its provider. No existing conversation is overwritten.';
+  get('info').querySelector('.guide').firstElementChild.textContent='Select a local session, review the project folder and edit the handoff. Transfer opens an interactive CLI in that project. Your agent may contact its provider. No existing conversation is overwritten.';
   get('empty').querySelector('p').textContent='Select a session, then review the handoff.';
   request('scan');showLibrary(true);
 }
