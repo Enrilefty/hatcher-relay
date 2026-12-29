@@ -1,0 +1,15 @@
+{
+  "name": "@hatcherlabs/hatcher-relay",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "description": "Review and transfer task context between Claude Code and Codex offline.",
+  "bin": {"hatcher-relay": "./relay.mjs"},
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/build.mjs --check && node --test",
+    "demo": "node relay.mjs preview examples/claude.jsonl --to codex"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+.env*
+*.local.*
+*.jsonl
+!examples/*.jsonl
+handoff.json
+HANDOFF.md
+.DS_Store
