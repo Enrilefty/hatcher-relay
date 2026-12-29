@@ -1,0 +1,52 @@
+html[data-desktop] main.wrap{padding:24px 0}
+html[data-desktop] .route{margin:19px 0;min-height:64px;padding:8px 24px}
+html[data-desktop] h1{font-size:35px}
+html[data-desktop] .bar{min-height:61px;padding:10px 18px}
+html[data-desktop] h2{font-size:23px}
+html[data-desktop] .tabs button{width:auto;padding:0 12px;font-size:15px;height:32px}
+html[data-desktop] .route strong{font-size:21px}
+html[data-desktop] .route span{font-size:16px}
+html[data-desktop] .route svg{width:29px;height:26px}
+html[data-desktop] #sample{font-size:15px;min-height:37px;height:39px}
+html[data-desktop] .panel{min-height:480px}
+html[data-desktop] .actions{padding:12px 16px}
+html[data-desktop] .actions button{height:44px;font-size:16px}
+html[data-desktop] #editor{min-height:190px;height:clamp(210px,calc(100vh - 530px),550px);font-size:14px}
+html[data-desktop] #messages{height:clamp(250px,calc(100vh - 495px),540px)}
+html[data-desktop] footer{padding:14px 0;font-size:14px}
+html[data-desktop] summary{font-size:15px;padding:11px 18px}
+#library{display:flex;flex-direction:column;flex:1}
+.find,#agents{display:flex;padding:12px 15px 0;gap:8px}
+.find input{width:100%;padding:7px 12px;border:1px solid var(--line);border-radius:8px;font:15px "Segoe UI",sans-serif}
+#refresh{min-height:36px;font-size:22px;padding:0 11px}
+#agents{padding-top:10px;padding-bottom:10px;gap:5px}
+#agents button{white-space:pre;min-height:30px;font-size:13px;border:0;padding:0 9px;color:#58657a}
+#agents [aria-pressed=true]{background:#e8f1ff;color:#1153c7}
+#history{overflow:auto;scrollbar-width:thin;flex:1 1 auto;height:clamp(271px,calc(100vh - 504px),570px)}
+#history p{padding:15px 22px}
+#history .link{margin:10px auto}
+.historyRow{width:100%;text-align:left;border:0;border-top:1px solid #e6ecf4;border-radius:0;padding:11px 16px;gap:13px}
+.historyRow svg{width:28px;height:27px}
+.historyRow span{flex:1;min-width:0}
+.historyRow b,.historyRow small{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.historyRow b{font-size:15px;font-weight:600}
+.historyRow small,.historyRow time{font-weight:400;font-size:12px;color:#59667b}
+.historyRow time{white-space:pre;flex:none;text-align:right}
+#destination{background:#f4f8ff;border-top:1px solid var(--line);padding:4px 16px 10px}
+#destination .line{padding:0;gap:8px}
+#project{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#243d66;direction:rtl;text-align:left;unicode-bidi:plaintext}
+#notice{font-size:13px;line-height:1.35}
+#choose{white-space:nowrap;font-size:13px}
+#launch{background:#135fee;color:white;border:0;flex:1}
+#launch:hover:enabled{background:#0748bc}
+#copy.compact{background:white;color:#184eb0;flex:none;width:47px;border:1px solid #b5c7e2}
+#copy.compact span{display:none}
+.waiting main{pointer-events:none;opacity:.8}
+@media(max-width:930px){
+html[data-desktop] .tabs button{padding:0 8px;font-size:14px}
+html[data-desktop] .actions{padding:10px;gap:6px}
+html[data-desktop] .actions button{font-size:14px;padding:0 8px}
+html[data-desktop] #agents button{font-size:12px;padding:0 6px}
+html[data-desktop] .bar{padding:7px 10px}
+html[data-desktop] h2{font-size:19px}
+}

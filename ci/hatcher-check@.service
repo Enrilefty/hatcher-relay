@@ -1,0 +1,23 @@
+[Unit]
+Description=Test approved HatcherLabs main branch (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=hatcher-check-%i
+WorkingDirectory=/tmp
+Environment=HOME=/tmp
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/bin/bash /opt/hatcher-check/test-main.sh %i
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+NoNewPrivileges=yes
+PrivateDevices=yes
+RestrictSUIDSGID=yes
+TimeoutStartSec=6min
+MemoryMax=1G
+TasksMax=100
+CPUQuota=100%

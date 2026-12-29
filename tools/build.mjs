@@ -5,10 +5,10 @@ const code=[
   "'use strict';",
   'const samples='+JSON.stringify(sample).replaceAll('<','\\u003c')+';',
   read('lib/transfer.mjs').replace(/^export /gm,''),
-  read('web/ui.js')
+  read('web/ui.js'), read('web/desktop.js'), 'render(); if(desktop) initDesktop();'
 ].join('\n');
 const page=read('web/page.html')
-  .replace('/*STYLE*/',()=>read('web/style.css'))
+  .replace('/*STYLE*/',()=>read('web/style.css')+read('web/desktop.css'))
   .replace('/*APP*/',()=>code);
 const out='Hatcher-Relay.html';
 if(process.argv.includes('--check')) {

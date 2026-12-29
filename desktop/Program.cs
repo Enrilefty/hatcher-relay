@@ -1,0 +1,130 @@
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json;
+
+namespace HatcherRelay;
+
+static class Program
+{
+    [STAThread]
+    static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        Application.Run(new RelayWindow());
+    }
+}
+
+sealed class RelayWindow : Form
+{
+    readonly WebView2 web = new() { Dock = DockStyle.Fill };
+    readonly Sessions profiles = Sessions.Local();
+    List<Session> sessions = [];
+    string? openKey;
+    string? folder;
+    bool busy;
+    bool sent;
+
+    public RelayWindow()
+    {
+        Text = "Hatcher Relay";
+        StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new Size(800,650);
+        Size = new Size(1240,880);
+        Controls.Add(web);
+        Shown += async (_,_) => await Init();
+    }
+
+    async Task Init()
+    {
+        try {
+            var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "HatcherRelay","WebView2");
+            var env = await CoreWebView2Environment.CreateAsync(null,profile);
+            await web.EnsureCoreWebView2Async(env);
+            var view = web.CoreWebView2;
+            view.Settings.AreDevToolsEnabled = false;
+            view.Settings.AreDefaultContextMenusEnabled = false;
+            view.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            view.Settings.IsGeneralAutofillEnabled = false;
+            view.Settings.IsPasswordAutosaveEnabled = false;
+            view.Settings.AreHostObjectsAllowed = false;
+            view.NewWindowRequested += (_,e)=>e.Handled=true;
+            view.PermissionRequested += (_,e)=>e.State=CoreWebView2PermissionState.Deny;
+            bool firstNavigation=true;
+            view.NavigationStarting += (_,e)=>{ e.Cancel=!firstNavigation; firstNavigation=false; };
+            view.WebMessageReceived += async (_,e)=>{
+                if (e.Source!="about:blank" || busy) return;
+                busy=true;
+                try {
+                    using var data=JsonDocument.Parse(e.WebMessageAsJson);
+                    await OnRequest(data.RootElement);
+                } catch (InvalidOperationException err) {
+                    Reply(new {kind="error",error=err.Message});
+                } catch {
+                    Reply(new {kind="error",error="Could not complete the request. Refresh sessions and verify the project and CLI."});
+                } finally {busy=false;}
+            };
+            using var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Relay.html")!);
+            var html=reader.ReadToEnd().Replace("<html lang=\"en\">","<html lang=\"en\" data-desktop=\"windows\">");
+            view.NavigateToString(html);
+        } catch {
+            MessageBox.Show("Could not start Hatcher Relay. Install or update Microsoft Edge WebView2 Runtime, then retry.",
+                "Hatcher Relay",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            Close();
+        }
+    }
+
+    void Reply(object obj)
+    {
+        if (!IsDisposed && !web.IsDisposed) web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(obj));
+    }
+
+    async Task OnRequest(JsonElement req)
+    {
+        string? kind=req.GetProperty("kind").GetString();
+        switch (kind) {
+            case "scan":
+                sessions=await Task.Run(profiles.Scan);
+                openKey=null; folder=null;
+                Reply(new {kind="sessions",codex=Sessions.Client("codex")!=null,claude=Sessions.Client("claude")!=null,
+                    rows=sessions.Select(s=>new {key=s.Key,agent=s.Agent,title=s.Title,folder=s.Folder,size=s.Size,modified=s.Modified})});
+                break;
+            case "read":
+                var id=req.GetProperty("key").GetString();
+                var row=sessions.SingleOrDefault(x=>x.Key==id) ?? throw new InvalidOperationException("Refresh the session list.");
+                var result=await Task.Run(()=>Sessions.Read(row));
+                openKey=id; folder=row.Folder; sent=false;
+                Reply(new {kind="session",key=id,agent=row.Agent,raw=result.Text,partial=result.Partial,
+                    folder,exists=Directory.Exists(folder)});
+                break;
+            case "folder":
+                if (openKey==null) return;
+                using (var dialog=new FolderBrowserDialog {Description="Choose a trusted project for the new session",UseDescriptionForTitle=true}) {
+                    if (dialog.ShowDialog(this)==DialogResult.OK) folder=Sessions.LocalPath(dialog.SelectedPath);
+                }
+                Reply(new {kind="folder",folder,exists=Directory.Exists(folder)});
+                break;
+            case "launch":
+                var key=req.GetProperty("key").GetString();
+                if (openKey==null || key!=openKey || sent || folder==null) throw new InvalidOperationException("Select the project session again.");
+                var session=sessions.Single(s=>s.Key==openKey);
+                var target=session.Agent=="claude" ? "codex" : "claude";
+                var binary=Sessions.Client(target) ?? throw new InvalidOperationException("Destination CLI not detected. Use Copy instead.");
+                var prompt=req.GetProperty("prompt").GetString() ?? "";
+                var start=Sessions.LaunchInfo(binary,folder,prompt);
+                using (var process=Process.Start(start)) {
+                    if(process==null) throw new InvalidOperationException("The terminal could not start.");
+                    sent=true;
+                    await Task.Delay(350);
+                    if (process.HasExited) {
+                        Reply(new {kind="closed",code=process.ExitCode});
+                        break;
+                    }
+                    Reply(new {kind="launched",pid=process.Id});
+                }
+                break;
+        }
+    }
+}

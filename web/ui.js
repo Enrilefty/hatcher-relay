@@ -21,6 +21,7 @@ const marks={
   claude:'<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">'+Array.from({length:13},(_,i)=>'<path d="M18 18L'+(17+i%3)+' '+(1+i%4)+'" transform="rotate('+(i*360/13)+' 18 18)" stroke="#ea6228" stroke-linecap="round" stroke-width="'+(2.4+i%3*0.6)+'"/>').join('')+'</svg>',
   codex:'<svg width="40" height="34" viewBox="0 0 40 34" aria-hidden="true"><rect width="40" height="34" rx="8" fill="#146aff"/><path d="m10 10 7 7-7 7m11 0h9" fill="none" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
+const desktop=document.documentElement.dataset.desktop==='windows' && !!window.chrome?.webview;
 let source='claude', session=null, selected=new Set(), modified=false;
 const editor=get('editor');
 function message(str='',error=false){
@@ -34,6 +35,7 @@ function direction(){
 }
 function countChars(){
   get('chars').textContent=editor.value.length.toLocaleString('en-US')+' chars';
+  if(desktop) updateLaunch();
   get('copy').disabled=get('download').disabled=!editor.value.trim();
 }
 function render(){
@@ -53,6 +55,7 @@ function render(){
   countChars();
 }
 function tab(paste){
+  if(desktop) showLibrary(false);
   get('dropbox').hidden=paste;
   get('paste').hidden=!paste;
   get('filetab').setAttribute('aria-pressed',String(!paste));
@@ -78,10 +81,11 @@ function list(){
     label.append(box,desc);get('messages').append(label);
   });
 }
-function load(raw,strict=false,example=false) {
+function load(raw,strict=false,example=false,local=null) {
   try {
     const next=parseSession(raw,{strict});
     if(!allowReset()) return;
+    if(desktop) bindSession(local);
     session=next;
     source=session.source||source;
     selected=suggested(session.entries);
@@ -94,14 +98,16 @@ function load(raw,strict=false,example=false) {
     if(session.malformed) notes.unshift(session.malformed+' malformed lines skipped.');
     if(session.skipped) notes.unshift(session.skipped+' older entries omitted.');
     if(session.record) notes.unshift('Saved notes only. Use the CLI to compare Git state.');
+    if (local?.partial) notes.unshift('Large file · first 2 and last 14 MiB only.');
     get('filters').textContent=notes.join(' ');
     list();render();message();
   } catch(e){message(e.message,true);}
 }
 function reset(){
   if(!allowReset())return;
+  if(desktop) bindSession(null);
   session=null;selected.clear();get('messages').replaceChildren();get('filters').textContent='';
-  get('file').value=get('notes').value='';tab(false);render();
+  get('file').value=get('notes').value='';tab(false);render();if(desktop) showLibrary(true);
 }
 async function file(f){
   if(!f)return;
@@ -117,6 +123,7 @@ get('swap').onclick=()=>{
     modified=false;reset();
   } else if(!allowReset()) return;
   source=other(source);if(session)list();render();message();
+  if(desktop && !get('library').hidden) filterSource(source);
 };
 get('filetab').onclick=()=>tab(false);
 get('pastetab').onclick=()=>{tab(true);get('notes').focus();};
@@ -161,4 +168,3 @@ get('download').onclick=()=>{
 };
 get('help').onclick=()=>get('info').showModal();
 get('close').onclick=()=>get('info').close();
-render();

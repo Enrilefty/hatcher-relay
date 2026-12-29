@@ -130,6 +130,58 @@ dialog::backdrop{background:#17284155}
 #messages{flex:1 1 auto}
 #locate[open]{max-height:240px;overflow:auto}
 }
+html[data-desktop] main.wrap{padding:24px 0}
+html[data-desktop] .route{margin:19px 0;min-height:64px;padding:8px 24px}
+html[data-desktop] h1{font-size:35px}
+html[data-desktop] .bar{min-height:61px;padding:10px 18px}
+html[data-desktop] h2{font-size:23px}
+html[data-desktop] .tabs button{width:auto;padding:0 12px;font-size:15px;height:32px}
+html[data-desktop] .route strong{font-size:21px}
+html[data-desktop] .route span{font-size:16px}
+html[data-desktop] .route svg{width:29px;height:26px}
+html[data-desktop] #sample{font-size:15px;min-height:37px;height:39px}
+html[data-desktop] .panel{min-height:480px}
+html[data-desktop] .actions{padding:12px 16px}
+html[data-desktop] .actions button{height:44px;font-size:16px}
+html[data-desktop] #editor{min-height:190px;height:clamp(210px,calc(100vh - 530px),550px);font-size:14px}
+html[data-desktop] #messages{height:clamp(250px,calc(100vh - 495px),540px)}
+html[data-desktop] footer{padding:14px 0;font-size:14px}
+html[data-desktop] summary{font-size:15px;padding:11px 18px}
+#library{display:flex;flex-direction:column;flex:1}
+.find,#agents{display:flex;padding:12px 15px 0;gap:8px}
+.find input{width:100%;padding:7px 12px;border:1px solid var(--line);border-radius:8px;font:15px "Segoe UI",sans-serif}
+#refresh{min-height:36px;font-size:22px;padding:0 11px}
+#agents{padding-top:10px;padding-bottom:10px;gap:5px}
+#agents button{white-space:pre;min-height:30px;font-size:13px;border:0;padding:0 9px;color:#58657a}
+#agents [aria-pressed=true]{background:#e8f1ff;color:#1153c7}
+#history{overflow:auto;scrollbar-width:thin;flex:1 1 auto;height:clamp(271px,calc(100vh - 504px),570px)}
+#history p{padding:15px 22px}
+#history .link{margin:10px auto}
+.historyRow{width:100%;text-align:left;border:0;border-top:1px solid #e6ecf4;border-radius:0;padding:11px 16px;gap:13px}
+.historyRow svg{width:28px;height:27px}
+.historyRow span{flex:1;min-width:0}
+.historyRow b,.historyRow small{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.historyRow b{font-size:15px;font-weight:600}
+.historyRow small,.historyRow time{font-weight:400;font-size:12px;color:#59667b}
+.historyRow time{white-space:pre;flex:none;text-align:right}
+#destination{background:#f4f8ff;border-top:1px solid var(--line);padding:4px 16px 10px}
+#destination .line{padding:0;gap:8px}
+#project{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#243d66;direction:rtl;text-align:left;unicode-bidi:plaintext}
+#notice{font-size:13px;line-height:1.35}
+#choose{white-space:nowrap;font-size:13px}
+#launch{background:#135fee;color:white;border:0;flex:1}
+#launch:hover:enabled{background:#0748bc}
+#copy.compact{background:white;color:#184eb0;flex:none;width:47px;border:1px solid #b5c7e2}
+#copy.compact span{display:none}
+.waiting main{pointer-events:none;opacity:.8}
+@media(max-width:930px){
+html[data-desktop] .tabs button{padding:0 8px;font-size:14px}
+html[data-desktop] .actions{padding:10px;gap:6px}
+html[data-desktop] .actions button{font-size:14px;padding:0 8px}
+html[data-desktop] #agents button{font-size:12px;padding:0 6px}
+html[data-desktop] .bar{padding:7px 10px}
+html[data-desktop] h2{font-size:19px}
+}
 </style>
 </head>
 <body>
@@ -140,7 +192,11 @@ dialog::backdrop{background:#17284155}
 <div class="route"><div><span>From</span><strong id="from"></strong></div><button id="swap" class="round" aria-label="Swap source and destination" title="Swap agents"><i data-icon="swap"></i></button><div><span>To</span><strong id="to"></strong></div></div>
 <div class="grid">
 <section class="panel source">
-<div class="bar"><h2>Source</h2><div class="tabs" id="tabs"><button class="plain" id="filetab" aria-pressed="true">File</button><button class="plain" id="pastetab" aria-pressed="false">Paste</button></div><button id="reset" hidden>Clear</button></div>
+<div class="bar"><h2>Source</h2><div class="tabs" id="tabs"><button class="plain" hidden id="sessiontab">Sessions</button><button class="plain" id="filetab" aria-pressed="true">File</button><button class="plain" id="pastetab" aria-pressed="false">Paste</button></div><button id="reset" hidden>Clear</button></div>
+<div id="library" hidden>
+<div class="find"><input id="query" type="search" placeholder="Search projects and sessions" aria-label="Search projects and sessions" autocomplete="off"><button id="refresh" title="Refresh sessions" aria-label="Refresh sessions">↻</button></div>
+<div id="agents"><button id="all" aria-pressed="true">All</button><button id="claude">Claude Code</button><button id="codex">Codex</button></div>
+<div id="history" aria-live="polite"></div></div>
 <div id="dropbox" class="inner">
 <div id="drop">
 <i data-icon="upload"></i>
@@ -165,7 +221,11 @@ Open your home folder and look for the project's JSONL file. On Windows, paste <
 <div id="empty"><i data-icon="pages"></i><h3>Your preview will appear here</h3><p>Review and edit before copying.</p></div>
 <textarea id="editor" aria-label="Edit handoff preview" spellcheck="false" hidden></textarea>
 <div id="tools" hidden><label>Budget <select id="budget"><option value="3000">3k</option><option value="6000">6k</option><option value="12000" selected>12k</option><option value="24000">24k</option><option value="64000">64k</option></select></label><span id="cut"></span><button class="link" id="restore">Regenerate</button></div>
-<div class="actions"><button id="copy" disabled><i data-icon="copy"></i><span>Copy for Codex</span></button><button id="download" disabled aria-label="Download Markdown" title="Download Markdown"><i data-icon="download"></i></button></div>
+<div id="destination" hidden>
+<div class="line"><strong id="project"></strong><button class="link" id="choose">Change folder</button></div>
+<p id="notice"></p>
+</div>
+<div class="actions"><button id="launch" hidden disabled>Transfer</button><button id="copy" disabled><i data-icon="copy"></i><span>Copy for Codex</span></button><button id="download" disabled aria-label="Download Markdown" title="Download Markdown"><i data-icon="download"></i></button></div>
 </section>
 </div>
 <footer><span><i data-icon="lock"></i>Files stay on this device.</span><span id="status" role="status" aria-live="polite"></span></footer>
@@ -336,6 +396,7 @@ const marks={
   claude:'<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">'+Array.from({length:13},(_,i)=>'<path d="M18 18L'+(17+i%3)+' '+(1+i%4)+'" transform="rotate('+(i*360/13)+' 18 18)" stroke="#ea6228" stroke-linecap="round" stroke-width="'+(2.4+i%3*0.6)+'"/>').join('')+'</svg>',
   codex:'<svg width="40" height="34" viewBox="0 0 40 34" aria-hidden="true"><rect width="40" height="34" rx="8" fill="#146aff"/><path d="m10 10 7 7-7 7m11 0h9" fill="none" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
+const desktop=document.documentElement.dataset.desktop==='windows' && !!window.chrome?.webview;
 let source='claude', session=null, selected=new Set(), modified=false;
 const editor=get('editor');
 function message(str='',error=false){
@@ -349,6 +410,7 @@ function direction(){
 }
 function countChars(){
   get('chars').textContent=editor.value.length.toLocaleString('en-US')+' chars';
+  if(desktop) updateLaunch();
   get('copy').disabled=get('download').disabled=!editor.value.trim();
 }
 function render(){
@@ -368,6 +430,7 @@ function render(){
   countChars();
 }
 function tab(paste){
+  if(desktop) showLibrary(false);
   get('dropbox').hidden=paste;
   get('paste').hidden=!paste;
   get('filetab').setAttribute('aria-pressed',String(!paste));
@@ -393,10 +456,11 @@ function list(){
     label.append(box,desc);get('messages').append(label);
   });
 }
-function load(raw,strict=false,example=false) {
+function load(raw,strict=false,example=false,local=null) {
   try {
     const next=parseSession(raw,{strict});
     if(!allowReset()) return;
+    if(desktop) bindSession(local);
     session=next;
     source=session.source||source;
     selected=suggested(session.entries);
@@ -409,14 +473,16 @@ function load(raw,strict=false,example=false) {
     if(session.malformed) notes.unshift(session.malformed+' malformed lines skipped.');
     if(session.skipped) notes.unshift(session.skipped+' older entries omitted.');
     if(session.record) notes.unshift('Saved notes only. Use the CLI to compare Git state.');
+    if (local?.partial) notes.unshift('Large file · first 2 and last 14 MiB only.');
     get('filters').textContent=notes.join(' ');
     list();render();message();
   } catch(e){message(e.message,true);}
 }
 function reset(){
   if(!allowReset())return;
+  if(desktop) bindSession(null);
   session=null;selected.clear();get('messages').replaceChildren();get('filters').textContent='';
-  get('file').value=get('notes').value='';tab(false);render();
+  get('file').value=get('notes').value='';tab(false);render();if(desktop) showLibrary(true);
 }
 async function file(f){
   if(!f)return;
@@ -432,6 +498,7 @@ get('swap').onclick=()=>{
     modified=false;reset();
   } else if(!allowReset()) return;
   source=other(source);if(session)list();render();message();
+  if(desktop && !get('library').hidden) filterSource(source);
 };
 get('filetab').onclick=()=>tab(false);
 get('pastetab').onclick=()=>{tab(true);get('notes').focus();};
@@ -476,6 +543,141 @@ get('download').onclick=()=>{
 };
 get('help').onclick=()=>get('info').showModal();
 get('close').onclick=()=>get('info').close();
-render();
-</script>
+
+// Enabled only by the desktop shell. The standalone HTML never touches session directories.
+let catalog=[], filter='all', active=null, waiting=false, clients={}, sent=false;
+function request(kind,data={}) {
+  if(waiting) return;
+  waiting=true;
+  document.body.classList.add('waiting');
+  get('refresh').disabled=true;
+  updateLaunch();
+  window.chrome.webview.postMessage({kind,...data});
+}
+function showLibrary(open) {
+  get('library').hidden=!open;
+  get('sessiontab').setAttribute('aria-pressed',String(open));
+  if(open) {
+    get('paste').hidden=get('dropbox').hidden=true;
+    for(const id of ['filetab','pastetab']) get(id).setAttribute('aria-pressed','false');
+    drawHistory();
+  }
+}
+function filterSource(agent){
+  filter=agent;
+  if(agent!=='all'){source=agent;direction();}
+  drawHistory();
+}
+function drawHistory(){
+  const target=get('history');
+  target.replaceChildren();
+  const search=get('query').value.toLowerCase().trim();
+  const found=catalog.filter(row=>(filter==='all'||filter===row.agent) &&
+      [row.title,row.folder,agents[row.agent]].join(' ').toLowerCase().includes(search));
+  for (const id of ['all','claude','codex']){
+    const count=id==='all'?catalog.length:catalog.filter(x=>x.agent===id).length;
+    get(id).textContent=(agents[id]||'All')+'  '+count;
+    get(id).setAttribute('aria-pressed',String(filter===id));
+  }
+  if(!found.length) {
+    const p=document.createElement('p');
+    p.textContent=waiting?'Looking for local sessions…':catalog.length?'No matching sessions. Try another project or agent.':'No sessions found. Open a file or paste text to continue.';
+    target.append(p);
+    return;
+  }
+  let shown=0;
+  function more() {
+    const frag=document.createDocumentFragment();
+    for(const row of found.slice(shown,shown+60)) {
+      const btn=document.createElement('button'),desc=document.createElement('span');
+      const title=document.createElement('b'),sub=document.createElement('small');
+      const when=document.createElement('time');
+      btn.className='historyRow';
+      btn.innerHTML=marks[row.agent];
+      title.textContent=clean(row.title)||'Local session';
+      sub.textContent=agents[row.agent]+' · '+(row.folder||'Choose project on open');
+      btn.title=title.textContent+'\n'+sub.textContent;
+      const date=new Date(row.modified);
+      when.textContent=date.toLocaleDateString(undefined,{month:'short',day:'numeric'})+
+        '\n'+date.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+      desc.append(title,sub);btn.append(desc,when);
+      btn.onclick=()=>{message('Reading selected session…');request('read',{key:row.key});};
+      frag.append(btn);
+    }
+    target.append(frag);shown+=60;
+    if(shown<found.length) {
+      const next=document.createElement('button');
+      next.className='link';next.textContent='Show more sessions';
+      next.onclick=()=>{next.remove();more();};target.append(next);
+    }
+  }
+  more();
+}
+function bindSession(row) {
+  active=row;sent=false;
+  showLibrary(false);
+  get('reset').textContent=active?'← Sessions':'Clear';
+  const compact=!!row;
+  get('copy').classList.toggle('compact',compact);
+  get('copy').title=compact?'Copy preview':'';
+  get('copy').setAttribute('aria-label',compact?'Copy preview':'Copy handoff');
+  get('launch').hidden=get('destination').hidden=!row;
+}
+function updateLaunch() {
+  if(!active)return;
+  const agent=other(active.agent);
+  const title=agents[agent];
+  get('project').textContent=active.folder||'Select a project folder';
+  get('project').title=active.folder||'';
+  const issue=!clients[agent]?title+' CLI was not detected. Use Copy or install the CLI and refresh.':
+    !active.exists?'Select a project folder that exists on this PC.':
+    editor.value.length>16000?'Shorten the preview to 16,000 characters for direct transfer.':
+    editor.value.trimStart().startsWith('-')?'Start your handoff with text.':'';
+  get('notice').textContent=sent?'Launch requested. Check the destination terminal before trying again.':
+    issue||'Opens a new CLI session in this folder and sends the preview to '+title+'. Choose a trusted project. Your provider may charge for use.';
+  get('launch').textContent=sent?'Launch requested':'Transfer to '+title+' ↗';
+  get('launch').disabled=waiting||sent||!!issue||!editor.value.trim();
+  get('choose').disabled=waiting||sent;
+}
+function receive({data}) {
+  waiting=false;document.body.classList.remove('waiting');get('refresh').disabled=false;
+  message();
+  if(data.kind==='error') message(data.error,true);
+  if(data.kind==='sessions'){
+    catalog=data.rows; clients={codex:data.codex,claude:data.claude};
+    if(catalog.length && filter==='all'){source=catalog[0].agent;direction();}
+    drawHistory();
+  }
+  if(data.kind==='session'){
+    load(data.raw,true,false,{key:data.key,agent:data.agent,folder:data.folder,exists:data.exists,partial:data.partial});
+  }
+  if(data.kind==='folder'&&active){active.folder=data.folder;active.exists=data.exists;}
+  if(data.kind==='launched'||data.kind==='closed'){
+    sent=true;
+    if(data.kind==='launched')message('Started '+agents[other(active.agent)]+' in a new terminal.');
+    else message('Terminal exited with code '+data.code+'. Check the CLI before retrying.',true);
+  }
+  updateLaunch();
+}
+function initDesktop(){
+  window.chrome.webview.addEventListener('message',receive);
+  get('sessiontab').hidden=false;
+  get('sessiontab').onclick=()=>showLibrary(true);
+  for(const id of ['all','claude','codex']) get(id).onclick=()=>filterSource(id);
+  get('query').oninput=drawHistory;
+  get('refresh').onclick=()=>{message('Refreshing local sessions…');request('scan');};
+  get('choose').onclick=()=>request('folder');
+  get('launch').onclick=()=>{
+    if(!active||sent||waiting||get('launch').disabled)return;
+    message('Starting destination…');
+    request('launch',{key:active.key,prompt:editor.value});
+  };
+  document.querySelector('.local').textContent='Local sessions';
+  document.querySelector('footer span').lastChild.textContent='Preview locally. Transfer sends only the preview.';
+  document.querySelector('.guide').firstElementChild.textContent='Select a local session, review the project folder and edit the handoff. Transfer opens an interactive CLI in that project. Your agent may contact its provider. No existing conversation is overwritten.';
+  get('empty').querySelector('p').textContent='Select a session, then review the handoff.';
+  request('scan');showLibrary(true);
+}
+
+render(); if(desktop) initDesktop();</script>
 </body></html>

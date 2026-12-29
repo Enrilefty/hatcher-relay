@@ -6,3 +6,5 @@ node_modules/
 handoff.json
 HANDOFF.md
 .DS_Store
+desktop*/bin/
+desktop*/obj/

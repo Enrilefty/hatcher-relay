@@ -1,0 +1,134 @@
+// Enabled only by the desktop shell. The standalone HTML never touches session directories.
+let catalog=[], filter='all', active=null, waiting=false, clients={}, sent=false;
+function request(kind,data={}) {
+  if(waiting) return;
+  waiting=true;
+  document.body.classList.add('waiting');
+  get('refresh').disabled=true;
+  updateLaunch();
+  window.chrome.webview.postMessage({kind,...data});
+}
+function showLibrary(open) {
+  get('library').hidden=!open;
+  get('sessiontab').setAttribute('aria-pressed',String(open));
+  if(open) {
+    get('paste').hidden=get('dropbox').hidden=true;
+    for(const id of ['filetab','pastetab']) get(id).setAttribute('aria-pressed','false');
+    drawHistory();
+  }
+}
+function filterSource(agent){
+  filter=agent;
+  if(agent!=='all'){source=agent;direction();}
+  drawHistory();
+}
+function drawHistory(){
+  const target=get('history');
+  target.replaceChildren();
+  const search=get('query').value.toLowerCase().trim();
+  const found=catalog.filter(row=>(filter==='all'||filter===row.agent) &&
+      [row.title,row.folder,agents[row.agent]].join(' ').toLowerCase().includes(search));
+  for (const id of ['all','claude','codex']){
+    const count=id==='all'?catalog.length:catalog.filter(x=>x.agent===id).length;
+    get(id).textContent=(agents[id]||'All')+'  '+count;
+    get(id).setAttribute('aria-pressed',String(filter===id));
+  }
+  if(!found.length) {
+    const p=document.createElement('p');
+    p.textContent=waiting?'Looking for local sessions…':catalog.length?'No matching sessions. Try another project or agent.':'No sessions found. Open a file or paste text to continue.';
+    target.append(p);
+    return;
+  }
+  let shown=0;
+  function more() {
+    const frag=document.createDocumentFragment();
+    for(const row of found.slice(shown,shown+60)) {
+      const btn=document.createElement('button'),desc=document.createElement('span');
+      const title=document.createElement('b'),sub=document.createElement('small');
+      const when=document.createElement('time');
+      btn.className='historyRow';
+      btn.innerHTML=marks[row.agent];
+      title.textContent=clean(row.title)||'Local session';
+      sub.textContent=agents[row.agent]+' · '+(row.folder||'Choose project on open');
+      btn.title=title.textContent+'\n'+sub.textContent;
+      const date=new Date(row.modified);
+      when.textContent=date.toLocaleDateString(undefined,{month:'short',day:'numeric'})+
+        '\n'+date.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+      desc.append(title,sub);btn.append(desc,when);
+      btn.onclick=()=>{message('Reading selected session…');request('read',{key:row.key});};
+      frag.append(btn);
+    }
+    target.append(frag);shown+=60;
+    if(shown<found.length) {
+      const next=document.createElement('button');
+      next.className='link';next.textContent='Show more sessions';
+      next.onclick=()=>{next.remove();more();};target.append(next);
+    }
+  }
+  more();
+}
+function bindSession(row) {
+  active=row;sent=false;
+  showLibrary(false);
+  get('reset').textContent=active?'← Sessions':'Clear';
+  const compact=!!row;
+  get('copy').classList.toggle('compact',compact);
+  get('copy').title=compact?'Copy preview':'';
+  get('copy').setAttribute('aria-label',compact?'Copy preview':'Copy handoff');
+  get('launch').hidden=get('destination').hidden=!row;
+}
+function updateLaunch() {
+  if(!active)return;
+  const agent=other(active.agent);
+  const title=agents[agent];
+  get('project').textContent=active.folder||'Select a project folder';
+  get('project').title=active.folder||'';
+  const issue=!clients[agent]?title+' CLI was not detected. Use Copy or install the CLI and refresh.':
+    !active.exists?'Select a project folder that exists on this PC.':
+    editor.value.length>16000?'Shorten the preview to 16,000 characters for direct transfer.':
+    editor.value.trimStart().startsWith('-')?'Start your handoff with text.':'';
+  get('notice').textContent=sent?'Launch requested. Check the destination terminal before trying again.':
+    issue||'Opens a new CLI session in this folder and sends the preview to '+title+'. Choose a trusted project. Your provider may charge for use.';
+  get('launch').textContent=sent?'Launch requested':'Transfer to '+title+' ↗';
+  get('launch').disabled=waiting||sent||!!issue||!editor.value.trim();
+  get('choose').disabled=waiting||sent;
+}
+function receive({data}) {
+  waiting=false;document.body.classList.remove('waiting');get('refresh').disabled=false;
+  message();
+  if(data.kind==='error') message(data.error,true);
+  if(data.kind==='sessions'){
+    catalog=data.rows; clients={codex:data.codex,claude:data.claude};
+    if(catalog.length && filter==='all'){source=catalog[0].agent;direction();}
+    drawHistory();
+  }
+  if(data.kind==='session'){
+    load(data.raw,true,false,{key:data.key,agent:data.agent,folder:data.folder,exists:data.exists,partial:data.partial});
+  }
+  if(data.kind==='folder'&&active){active.folder=data.folder;active.exists=data.exists;}
+  if(data.kind==='launched'||data.kind==='closed'){
+    sent=true;
+    if(data.kind==='launched')message('Started '+agents[other(active.agent)]+' in a new terminal.');
+    else message('Terminal exited with code '+data.code+'. Check the CLI before retrying.',true);
+  }
+  updateLaunch();
+}
+function initDesktop(){
+  window.chrome.webview.addEventListener('message',receive);
+  get('sessiontab').hidden=false;
+  get('sessiontab').onclick=()=>showLibrary(true);
+  for(const id of ['all','claude','codex']) get(id).onclick=()=>filterSource(id);
+  get('query').oninput=drawHistory;
+  get('refresh').onclick=()=>{message('Refreshing local sessions…');request('scan');};
+  get('choose').onclick=()=>request('folder');
+  get('launch').onclick=()=>{
+    if(!active||sent||waiting||get('launch').disabled)return;
+    message('Starting destination…');
+    request('launch',{key:active.key,prompt:editor.value});
+  };
+  document.querySelector('.local').textContent='Local sessions';
+  document.querySelector('footer span').lastChild.textContent='Preview locally. Transfer sends only the preview.';
+  document.querySelector('.guide').firstElementChild.textContent='Select a local session, review the project folder and edit the handoff. Transfer opens an interactive CLI in that project. Your agent may contact its provider. No existing conversation is overwritten.';
+  get('empty').querySelector('p').textContent='Select a session, then review the handoff.';
+  request('scan');showLibrary(true);
+}

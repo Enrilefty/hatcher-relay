@@ -14,7 +14,11 @@
 <div class="route"><div><span>From</span><strong id="from"></strong></div><button id="swap" class="round" aria-label="Swap source and destination" title="Swap agents"><i data-icon="swap"></i></button><div><span>To</span><strong id="to"></strong></div></div>
 <div class="grid">
 <section class="panel source">
-<div class="bar"><h2>Source</h2><div class="tabs" id="tabs"><button class="plain" id="filetab" aria-pressed="true">File</button><button class="plain" id="pastetab" aria-pressed="false">Paste</button></div><button id="reset" hidden>Clear</button></div>
+<div class="bar"><h2>Source</h2><div class="tabs" id="tabs"><button class="plain" hidden id="sessiontab">Sessions</button><button class="plain" id="filetab" aria-pressed="true">File</button><button class="plain" id="pastetab" aria-pressed="false">Paste</button></div><button id="reset" hidden>Clear</button></div>
+<div id="library" hidden>
+<div class="find"><input id="query" type="search" placeholder="Search projects and sessions" aria-label="Search projects and sessions" autocomplete="off"><button id="refresh" title="Refresh sessions" aria-label="Refresh sessions">↻</button></div>
+<div id="agents"><button id="all" aria-pressed="true">All</button><button id="claude">Claude Code</button><button id="codex">Codex</button></div>
+<div id="history" aria-live="polite"></div></div>
 <div id="dropbox" class="inner">
 <div id="drop">
 <i data-icon="upload"></i>
@@ -39,7 +43,11 @@ Open your home folder and look for the project's JSONL file. On Windows, paste <
 <div id="empty"><i data-icon="pages"></i><h3>Your preview will appear here</h3><p>Review and edit before copying.</p></div>
 <textarea id="editor" aria-label="Edit handoff preview" spellcheck="false" hidden></textarea>
 <div id="tools" hidden><label>Budget <select id="budget"><option value="3000">3k</option><option value="6000">6k</option><option value="12000" selected>12k</option><option value="24000">24k</option><option value="64000">64k</option></select></label><span id="cut"></span><button class="link" id="restore">Regenerate</button></div>
-<div class="actions"><button id="copy" disabled><i data-icon="copy"></i><span>Copy for Codex</span></button><button id="download" disabled aria-label="Download Markdown" title="Download Markdown"><i data-icon="download"></i></button></div>
+<div id="destination" hidden>
+<div class="line"><strong id="project"></strong><button class="link" id="choose">Change folder</button></div>
+<p id="notice"></p>
+</div>
+<div class="actions"><button id="launch" hidden disabled>Transfer</button><button id="copy" disabled><i data-icon="copy"></i><span>Copy for Codex</span></button><button id="download" disabled aria-label="Download Markdown" title="Download Markdown"><i data-icon="download"></i></button></div>
 </section>
 </div>
 <footer><span><i data-icon="lock"></i>Files stay on this device.</span><span id="status" role="status" aria-live="polite"></span></footer>

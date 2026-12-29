@@ -2,11 +2,24 @@
 
 Take selected messages from Claude Code into Codex, or bring work back the other way. Review the exact text first. Start a fresh conversation with the context you chose.
 
-**[Download the offline app](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay.html)** · [CLI](#command-line) · [Examples](examples) · [MIT](LICENSE)
+**[Download for Windows x64](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay.exe)** · [Offline HTML](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay.html) · [CLI](#command-line) · [Examples](examples) · [MIT](LICENSE)
 
-![Reviewing a Claude Code conversation before copying a handoff for Codex](docs/preview.png)
+![Reviewing a sample Claude Code session before launching Codex on Windows](docs/desktop.png)
 
-## Open the app
+## Windows desktop
+
+1. Open **Hatcher-Relay.exe**. This unsigned portable build includes .NET and uses the installed Microsoft Edge WebView2 Runtime. Windows may show a publisher warning.
+2. Select a local Codex or Claude Code session. Filter by agent or search by title or project. Use **Refresh** to pick up new sessions.
+3. Review the selected messages and edit the preview. Check the project path and use **Change folder** if needed.
+4. Click **Transfer to Codex** or **Transfer to Claude Code**. Relay opens the destination CLI in the chosen folder with the preview as its first prompt. Check the terminal for login, trust prompts and the response.
+
+Direct transfer requires a trusted local project and the destination's Windows CLI executable. Sign in to the CLI first. The agent can send the preview to its provider, incur charges and use your existing agent permissions. Other local processes may see the prompt in the command line. The limit is 16,000 characters. Copy or save Markdown for manual use if the CLI is unavailable.
+
+Discovery runs locally on startup and refresh. It reads session headers and Codex titles in the Windows profile, respecting absolute `CODEX_HOME` and `CLAUDE_CONFIG_DIR` paths. It checks up to 2,000 recent JSONL files per agent. WSL profiles are separate. For a selected log larger than 16 MiB, Relay reads the first 2 MiB and last 14 MiB and flags the partial preview. Some sessions may have no readable messages.
+
+See the [Windows third-party notices](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/THIRD-PARTY-NOTICES.txt) for bundled components.
+
+## Standalone browser app
 
 1. Save **Hatcher-Relay.html** from the [latest release](https://github.com/HatcherLabs/hatcher-relay/releases/latest) and open it in a browser. No server, extensions, account or API keys are needed. Try **Load example**.
 2. Drop a session file or paste notes. Relay detects common Claude Code and Codex JSONL formats. For plain notes, set the direction with the swap button.
@@ -15,7 +28,7 @@ Take selected messages from Claude Code into Codex, or bring work back the other
 
 Relay leaves the original conversation alone. It does not reconstruct native session history, transfer running processes, move code, grant permissions or call a model to summarize text.
 
-## Finding a conversation
+## Finding a conversation manually
 
 | Source | Typical folder | Windows Explorer shortcut |
 |---|---|---|
@@ -67,11 +80,23 @@ A saved record can flag a different checkout, commit, branch, index or unstaged 
 
 - The HTML file runs locally, makes no external requests and does not use browser storage. Clearing the app does not clear downloaded files or your clipboard.
 - The parser extracts supported user and assistant text blocks. It skips dedicated tool, reasoning and system records. Text pasted manually or quoted by a participant may contain private information or instructions. Review every handoff. Pattern filters can miss secrets or mask benign text.
-- UTF-8 inputs up to 64 MiB are supported. Native log formats can change. If Codex records both event and response streams, Relay picks the stream with more eligible entries, preferring responses on a tie. Malformed lines are counted. The selector keeps the first and most recent 499 entries, selecting the first and latest nine by default for long sessions.
+- Manual file imports support UTF-8 inputs up to 64 MiB. Native log formats can change. If Codex records both event and response streams, Relay picks the stream with more eligible entries, preferring responses on a tie. The selector keeps the first and most recent 499 entries, selecting the first and latest nine by default for long sessions.
 - Character budgets are measured in JavaScript string units, not model tokens. Oversized selections keep both ends and show a truncation marker. Manual edits replace the generated text. No private history is bundled with the examples.
 - The app and CLI are independent community tools by [Hatcher Labs](https://github.com/HatcherLabs). No affiliation with OpenAI or Anthropic is implied.
 
 ## Development
+
+For [independent Linux checks](ci/README.md), run the test script once or configure a systemd timer on a dedicated test machine. This covers the shared parser, browser bundle and CLI.
+
+On Windows x64 with the .NET 10 SDK and WebView2 Runtime, build the HTML first, then test the native UI and publish a portable executable.
+
+```powershell
+npm run build
+dotnet run --project desktop-tests/Tests.csproj -c Release
+dotnet publish desktop/HatcherRelay.csproj -c Release -r win-x64 --self-contained true
+```
+
+The desktop tests use synthetic sessions and stand-in executables for both agents. They compare the prompt, working directory and destination without sending messages to a provider.
 
 Edit the shared parser in `lib/transfer.mjs` and the page in `web/`. Run `npm run build` to regenerate the single-file app, then `npm test` and `npm run demo`. The test suite checks the generated file, parser, project matching, CLI, Git drift and workflow evidence using synthetic inputs.
 
