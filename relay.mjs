@@ -11,11 +11,12 @@ import {recover} from './vendor/agent-skills/github.mjs';
 import {commitStatus} from './vendor/agent-skills/status.mjs';
 
 const help = [
-  'Hatcher Relay   /   Claude Code ↔ Codex',
+  'Hatcher Relay   /   claude · codex · cursor · gemini · opencode',
   '',
   '  node relay.mjs list --from codex|claude',
   '  node relay.mjs preview FILE [--from AGENT] [--to AGENT] [--out NEW.md]',
   '  node relay.mjs start FILE --to AGENT [--from AGENT]',
+  '  Add --smart for a local brief and --memory FILE for reviewed project notes.',
   '  node relay.mjs save DRAFT.json --out NEW_FOLDER',
   '  node relay.mjs check handoff.json [--runs runs.json | --live]',
   '  node relay.mjs check handoff.json --ci OWNER/REPO (--snapshot FILE | --live)',
@@ -32,11 +33,11 @@ async function main() {
   if (!cmd || ['help','--help','-h'].includes(cmd)) return console.log(help);
   const flags=new Map([
     ['list',['from']], ['save',['out']],['check',['runs','live','ci','snapshot']],
-    ['preview',['from','to','select','limit','runs','out','list-messages']],
-    ['start',['from','to','select','limit','runs']]
+    ['preview',['from','to','select','limit','runs','out','list-messages','smart','memory']],
+    ['start',['from','to','select','limit','runs','smart','memory']]
   ]);
   if(!flags.has(cmd)) throw Error('Unknown command. Run with --help.');
-  const options=Object.fromEntries(flags.get(cmd).map(k=>[k,{type:['live','list-messages'].includes(k)?'boolean':'string',multiple:true}]));
+  const options=Object.fromEntries(flags.get(cmd).map(k=>[k,{type:['live','list-messages','smart'].includes(k)?'boolean':'string',multiple:true}]));
   let parsed;
   try {parsed=parseArgs({args,options,allowPositionals:true});} catch {throw Error('Invalid options. See --help.');}
   const opt={};
@@ -46,9 +47,9 @@ async function main() {
   }
   if(parsed.positionals.length!==(cmd==='list'?0:1)) throw Error('Incorrect number of files. See --help.');
   const [file]=parsed.positionals;
-  for(const agent of [opt.from,opt.to]) if(agent && !Object.hasOwn(agents,agent)) throw Error('Choose claude or codex.');
+  for(const agent of [opt.from,opt.to]) if(agent && !Object.hasOwn(agents,agent)) throw Error('Choose '+Object.keys(agents).join(', ')+'.');
   if(cmd==='list'){
-    if(!opt.from) throw Error('Specify --from claude or --from codex.');
+    if(!['claude','codex'].includes(opt.from)) throw Error('List supports claude and codex. Use preview FILE for other exports.');
     return console.log(JSON.stringify(discover(opt.from,root()),null,2));
   }
   if(cmd==='save'){
@@ -80,9 +81,9 @@ async function main() {
   if(opt['list-messages']) return console.log(JSON.stringify(entries.map((x,i)=>({number:i+1,...x})),null,2));
   const source=detected || opt.from || (opt.to && other(opt.to));
   const target=opt.to || other(source);
-  if(!source || (cmd==='start' && !opt.to)) throw Error('Specify the destination with --to claude or --to codex.');
+  if(!source || (cmd==='start' && !opt.to)) throw Error('Specify the destination with --to AGENT.');
   if(opt.runs&&!record) throw Error('--runs requires a Hatcher handoff record.');
-  let selected=suggested(entries);
+  let selected=opt.smart?new Set(entries.keys()):suggested(entries);
   if(opt.select){
     const nums=opt.select.split(',');
     if(nums.some(n=>!/^[1-9]\d*$/.test(n)||Number(n)>entries.length)) throw Error('Invalid message number.');
@@ -96,7 +97,14 @@ async function main() {
       .map(x=>'#'+x.run+' attempt '+x.attempt+' '+(x.conclusion||x.status)).join(', ');
     if(cmd==='start' && report.changes.length) throw Error('Workspace changed. Run check and review with preview before continuing manually.');
   }
-  const {prompt,shortened}=compose({entries,source,target,selected,limit:Number(opt.limit||12000),evidence});
+  let memory='';
+  if(opt.memory){
+    const info=statSync(opt.memory);
+    if(!info.isFile()||info.size>16000) throw Error('Choose a small project memory text file.');
+    memory=new TextDecoder('utf-8',{fatal:true}).decode(readFileSync(opt.memory));
+    if(memory.includes('\0'))throw Error('Use plain text project memory.');
+  }
+  const {prompt,shortened}=compose({entries,source,target,selected,limit:Number(opt.limit||12000),evidence,smart:opt.smart,memory});
   console.error(selected.size+'/'+entries.length+' selected | '+masked+' filtered | '+malformed+' malformed | '+skipped+' omitted'+(shortened?' | shortened':''));
   if(opt.out) {
     writeFileSync(opt.out,prompt+'\n',{mode:0o600,flag:'wx'});
@@ -106,14 +114,15 @@ async function main() {
   if(cmd!=='start') return;
   if(!process.stdin.isTTY || !process.stdout.isTTY) throw Error('Start needs an interactive terminal.');
   if(prompt.length>16000) throw Error('Use a smaller budget to launch the destination.');
-  const exe=executable(target);
+  const exe=executable(target==='cursor'?'cursor-agent':target);
   const rl=createInterface({input:process.stdin,output:process.stdout});
   let answer;
   try {
     answer=await rl.question('\nStart '+exe+' with this prompt? It will be visible to local processes and may be sent to the provider. Type SEND to continue: ');
   } finally {rl.close();}
   if(answer!=='SEND') return console.log('Cancelled. No agent started.');
-  const result=spawnSync(exe,[prompt],{stdio:'inherit',shell:false});
+  const argsForAgent=target==='gemini'?['--prompt-interactive',prompt]:target==='opencode'?['--prompt',prompt]:[prompt];
+  const result=spawnSync(exe,argsForAgent,{stdio:'inherit',shell:false});
   if(result.error||result.signal) throw Error('Destination app did not finish normally.');
   process.exitCode=result.status;
 }

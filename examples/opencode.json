@@ -1,0 +1,1 @@
+{"info":{"id":"ses_example"},"messages":[{"info":{"role":"user"},"parts":[{"type":"text","text":"Fix empty CSV downloads."}]},{"info":{"role":"assistant"},"parts":[{"type":"text","text":"We decided to preserve column names. Unit tests passed. Next step is to verify the download."}]}]}

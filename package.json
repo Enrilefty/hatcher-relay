@@ -1,10 +1,10 @@
 {
   "name": "@hatcherlabs/hatcher-relay",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "private": true,
   "license": "MIT",
-  "description": "Review and transfer task context between Claude Code and Codex offline.",
+  "description": "Prepare local handoffs for Claude Code, Codex, Cursor, Gemini CLI and OpenCode.",
   "bin": {"hatcher-relay": "./relay.mjs"},
   "engines": {"node": ">=22"},
   "scripts": {

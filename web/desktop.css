@@ -17,6 +17,7 @@ html[data-desktop] footer{padding:14px 0;font-size:14px}
 html[data-desktop] summary{font-size:15px;padding:11px 18px}
 #library{display:flex;flex-direction:column;flex:1}
 .find,#agents{display:flex;padding:12px 15px 0;gap:8px}
+#agents{flex-wrap:wrap}
 .find input{width:100%;padding:7px 12px;border:1px solid var(--line);border-radius:8px;font:15px "Segoe UI",sans-serif}
 #messageFilters input{min-width:0;flex:1}
 #selectedOnly{font-size:14px;min-height:36px;padding:0 12px;white-space:nowrap}
@@ -57,4 +58,36 @@ html[data-desktop] .actions button{font-size:14px;padding:0 8px}
 html[data-desktop] #agents button{font-size:12px;padding:0 6px}
 html[data-desktop] .bar{padding:7px 10px}
 html[data-desktop] h2{font-size:19px}
+}
+.route strong{min-width:0;gap:7px}
+.route strong select{color:inherit;min-width:0;max-width:100%;border:0;font:inherit;letter-spacing:inherit;background-color:transparent;padding:3px 1px}
+.route strong select:disabled{opacity:1;appearance:none;cursor:default}
+.route strong select:hover:enabled{background:#edf4ff}
+.route strong .agentMark{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;margin:0!important;color:white;border-radius:8px;font-size:18px;background:#1a2539}
+.route strong .gemini{background:#6745dc}
+.route strong .opencode{background:#47616c}
+#options,.modes,.memoryActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#options{justify-content:space-between;padding:10px 16px 4px}
+.modes{border:1px solid #c8d3e2;border-radius:9px;padding:3px;background:#f2f6fc;gap:2px}
+.modes button{min-height:29px;font-size:13px;border-radius:6px;padding:0 10px}
+.modes [aria-pressed=true]{background:white;color:#0f54bf;box-shadow:0 1px 3px #162b572e}
+#memoryButton{font-size:13px}
+#memoryNotes{width:100%;min-height:165px;resize:vertical;font:15px/1.5 "Segoe UI",sans-serif;border:1px solid #becada;padding:12px;border-radius:9px}
+#memoryScope,#memoryStatus{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.memoryActions{justify-content:end;margin-top:12px}
+.memoryActions button{font-size:14px;min-height:36px;padding:0 12px}
+#attachMemory{background:var(--blue);color:white}
+html[data-desktop] #editor{height:clamp(170px,calc(100vh - 580px),500px)}
+@media(max-width:980px){
+  .route>div{gap:8px}
+  .route>div:last-child span{margin-left:0}
+  .route strong,.route strong select,html[data-desktop] .route strong{font-size:17px}
+  .round{margin:0 16px}
+}
+@media(max-width:550px){
+  .route{padding:10px}
+  .route strong svg,.route strong .agentMark{display:none}
+  .route strong,.route strong select{font-size:14px}
+  .round{margin:0 4px}
+  #options{padding:8px 10px}
 }

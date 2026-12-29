@@ -1,0 +1,1 @@
+{"sessionId":"example","messages":[{"type":"user","content":[{"text":"Fix empty CSV downloads."}]},{"type":"gemini","content":"We chose a stable header. The browser test failed. Next step is to check the empty state."}]}

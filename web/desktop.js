@@ -28,8 +28,9 @@ function drawHistory(){
   const search=get('query').value.toLowerCase().trim();
   const found=catalog.filter(row=>(filter==='all'||filter===row.agent) &&
       [row.title,row.folder,agents[row.agent]].join(' ').toLowerCase().includes(search));
-  for (const id of ['all','claude','codex']){
+  for (const id of ['all','claude','codex','cursor','gemini']){
     const count=id==='all'?catalog.length:catalog.filter(x=>x.agent===id).length;
+    get(id).hidden=!count && ['cursor','gemini'].includes(id) && filter!==id;
     get(id).textContent=(agents[id]||'All')+'  '+count;
     get(id).setAttribute('aria-pressed',String(filter===id));
   }
@@ -79,7 +80,7 @@ function bindSession(row) {
 }
 function updateLaunch() {
   if(!active)return;
-  const agent=other(active.agent);
+  const agent=destination;
   const title=agents[agent];
   get('project').textContent=active.folder||'Select a project folder';
   get('project').title=active.folder||'';
@@ -96,19 +97,35 @@ function updateLaunch() {
 function receive({data}) {
   waiting=false;document.body.classList.remove('waiting');get('refresh').disabled=false;
   message();
-  if(data.kind==='error') message(data.error,true);
+  if(data.kind==='error'){
+    if(memoryDialog.open)noteStatus(data.error);
+    else message(data.error,true);
+  }
   if(data.kind==='sessions'){
-    catalog=data.rows; clients={codex:data.codex,claude:data.claude};
+    catalog=data.rows; clients={codex:data.codex,claude:data.claude,cursor:data.cursor,gemini:data.gemini,opencode:data.opencode};
     if(catalog.length && filter==='all'){source=catalog[0].agent;direction();}
     drawHistory();
   }
   if(data.kind==='session'){
-    load(data.raw,true,false,{key:data.key,agent:data.agent,folder:data.folder,exists:data.exists,partial:data.partial});
+    load(data.raw,true,false,{key:data.key,agent:data.agent,folder:data.folder,exists:data.exists,partial:data.partial,notes:data.notes});
   }
-  if(data.kind==='folder'&&active){active.folder=data.folder;active.exists=data.exists;}
+  if(data.kind==='folder'&&active){
+    if(active.folder!==data.folder){
+      active.folder=data.folder;active.exists=data.exists;
+      savedNotes=data.notes||'';
+      if(memory){memory='';render();}
+      memoryLabel();message('Project changed. Review the preview.');
+    }
+  }
+  if(data.kind==='memory'&&active){
+    savedNotes=data.notes||'';memoryLabel();
+    get('forgetMemory').hidden=!savedNotes;
+    if(!savedNotes)notesBox.value='';
+    noteStatus(savedNotes?'Saved for this project. Attach separately to include in the preview.':'Saved notes deleted. Existing preview text is unchanged.');
+  }
   if(data.kind==='launched'||data.kind==='closed'){
     sent=true;
-    if(data.kind==='launched')message('Started '+agents[other(active.agent)]+' in a new terminal.');
+    if(data.kind==='launched')message('Started '+agents[destination]+' in a new terminal.');
     else message('Terminal exited with code '+data.code+'. Check the CLI before retrying.',true);
   }
   updateLaunch();
@@ -117,14 +134,14 @@ function initDesktop(){
   window.chrome.webview.addEventListener('message',receive);
   get('sessiontab').hidden=false;
   get('sessiontab').onclick=()=>showLibrary(true);
-  for(const id of ['all','claude','codex']) get(id).onclick=()=>filterSource(id);
+  for(const id of ['all','claude','codex','cursor','gemini']) get(id).onclick=()=>filterSource(id);
   get('query').oninput=drawHistory;
   get('refresh').onclick=()=>{message('Refreshing local sessions…');request('scan');};
-  get('choose').onclick=()=>request('folder');
+  get('choose').onclick=()=>{if(!memory||allowReset())request('folder',{key:active.key});};
   get('launch').onclick=()=>{
     if(!active||sent||waiting||get('launch').disabled)return;
     message('Starting destination…');
-    request('launch',{key:active.key,prompt:editor.value});
+    request('launch',{key:active.key,prompt:editor.value,target:destination});
   };
   document.querySelector('.local').textContent='Local sessions';
   document.querySelector('footer span').lastChild.textContent='Preview locally. Transfer sends only the preview.';

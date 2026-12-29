@@ -22,6 +22,9 @@ const marks={
   codex:'<svg width="40" height="34" viewBox="0 0 40 34" aria-hidden="true"><rect width="40" height="34" rx="8" fill="#146aff"/><path d="m10 10 7 7-7 7m11 0h9" fill="none" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
 const desktop=document.documentElement.dataset.desktop==='windows' && !!window.chrome?.webview;
+let destination='codex', smart=false, memory='', savedNotes='';
+const agentList=Object.keys(agents);
+for(const name of agentList) if(!marks[name]) marks[name]='<span class="agentMark '+name+'">'+agents[name][0]+'</span>';
 let source='claude', session=null, selected=new Set(), modified=false;
 const editor=get('editor');
 let visible=[], selectedOnly=false;
@@ -38,9 +41,27 @@ function message(str='',error=false){
   get('status').classList.toggle('error',error);
 }
 function direction(){
-  get('from').innerHTML=marks[source]+agents[source];
-  get('to').innerHTML=marks[other(source)]+agents[other(source)];
-  get('copy').lastElementChild.textContent='Copy for '+agents[other(source)];
+  if(destination===source)destination=other(source);
+  for(const [id,value] of [['from',source],['to',destination]]){
+    const node=get(id);
+    node.innerHTML=marks[value];
+    const pick=document.createElement('select');
+    pick.setAttribute('aria-label',id==='from'?'Source agent':'Destination agent');
+    for(const name of agentList){
+      if(id==='to' && name===source)continue;
+      pick.add(new Option(agents[name],name));
+    }
+    pick.value=value;
+    pick.disabled=(id==='from'&&!!session?.source)||(desktop&&!!active&&sent);
+    pick.onchange=()=>{
+      if(!allowReset()){pick.value=value;return;}
+      if(id==='to')destination=pick.value;
+      else {source=pick.value;if(session)list();}
+      render();message();
+    };
+    node.append(pick);
+  }
+  get('copy').lastElementChild.textContent='Copy for '+agents[destination];
 }
 function countChars(){
   get('chars').textContent=editor.value.length.toLocaleString('en-US')+' chars';
@@ -50,12 +71,15 @@ function countChars(){
 function render(){
   direction();
   get('empty').hidden=!!session;
-  editor.hidden=get('tools').hidden=!session;
+  editor.hidden=get('options').hidden=get('tools').hidden=!session;
   get('tabs').hidden=!!session;
   get('reset').hidden=get('review').hidden=!session;
   modified=false;
   if(session){
-    const result=compose({entries:session.entries,source,target:other(source),selected,limit:Number(get('budget').value)});
+    get('smart').setAttribute('aria-pressed',String(smart));
+    get('full').setAttribute('aria-pressed',String(!smart));
+    memoryLabel();
+    const result=compose({entries:session.entries,source,target:destination,selected,smart,memory,limit:Number(get('budget').value)});
     editor.value=result.prompt;
     get('cut').textContent=result.shortened?'Middle omitted':'';
     updateSelection();
@@ -135,7 +159,8 @@ function load(raw,strict=false,example=false,local=null) {
   try {
     const next=parseSession(raw,{strict});
     if(!allowReset()) return;
-    if(desktop) bindSession(local);
+    savedNotes=local?.notes||'';memory='';smart=false;
+    if(desktop) bindSession(local||{key:'import',agent:next.source||source,folder:null,exists:false});
     session=next;
     source=session.source||source;
     selected=suggested(session.entries);
@@ -157,6 +182,7 @@ function load(raw,strict=false,example=false,local=null) {
 function reset(){
   if(!allowReset())return;
   if(desktop) bindSession(null);
+  memory=savedNotes=get('memoryNotes').value='';smart=false;
   session=null;selected.clear();resetSearch();get('messages').replaceChildren();get('filters').textContent='';
   get('file').value=get('notes').value='';tab(false);render();if(desktop) showLibrary(true);
 }
@@ -167,14 +193,15 @@ async function file(f){
   try {load(await f.text(),/\.jsonl?$/i.test(f.name));}
   catch {message('Could not read the file.',true);}
 }
-get('sample').onclick=()=>load(samples[source],true,true);
+get('sample').onclick=()=>load(samples[source],source!=='cursor',true);
 get('swap').onclick=()=>{
+  const previousSource=source,previousTarget=destination;
   if(session?.source){
     if (!confirm('Clear this session and reverse the transfer direction?')) return;
     modified=false;reset();
   } else if(!allowReset()) return;
-  source=other(source);if(session)list();render();message();
-  if(desktop && !get('library').hidden) filterSource(source);
+  source=previousTarget;destination=previousSource;if(session)list();render();message();
+  if(desktop && !get('library').hidden) filterSource(['claude','codex'].includes(source)?source:'all');
 };
 get('filetab').onclick=()=>tab(false);
 get('pastetab').onclick=()=>{tab(true);get('notes').focus();};
@@ -207,7 +234,7 @@ get('restore').onclick=()=>{if(allowReset()){render();message();}};
 get('copy').onclick=async()=>{
   try{
     await navigator.clipboard.writeText(editor.value);
-    message('Copied. Paste into a new '+agents[other(source)]+' session.');
+    message('Copied. Paste into a new '+agents[destination]+' session.');
   }catch{
     editor.focus();editor.select();
     message('Text selected. Use Ctrl+C or ⌘C to copy.');
@@ -215,7 +242,7 @@ get('copy').onclick=async()=>{
 };
 get('download').onclick=()=>{
   const url=URL.createObjectURL(new Blob([editor.value],{type:'text/markdown;charset=utf-8'}));
-  const link=document.createElement('a');link.href=url;link.download='handoff-for-'+other(source)+'.md';link.click();
+  const link=document.createElement('a');link.href=url;link.download='handoff-for-'+destination+'.md';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),2000);message('Markdown download requested.');
 };
 get('help').onclick=()=>get('info').showModal();

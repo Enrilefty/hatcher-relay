@@ -6,7 +6,7 @@ namespace HatcherRelay;
 
 internal record Session(string Key, string Agent, string File, string Title, string? Folder, long Size, DateTime Modified);
 internal record Selection(Session Session, string Text, bool Partial);
-internal sealed class Sessions(string codexHome, string claudeHome)
+internal sealed class Sessions(string codexHome, string claudeHome, string? otherHome=null)
 {
     internal static Sessions Local()
     {
@@ -14,7 +14,7 @@ internal sealed class Sessions(string codexHome, string claudeHome)
         string Resolve(string variable, string name) =>
             Environment.GetEnvironmentVariable(variable) is string s && Path.IsPathFullyQualified(s)
                 ? s : Path.Combine(home, name);
-        return new(Resolve("CODEX_HOME", ".codex"), Resolve("CLAUDE_CONFIG_DIR", ".claude"));
+        return new(Resolve("CODEX_HOME", ".codex"), Resolve("CLAUDE_CONFIG_DIR", ".claude"),home);
     }
 
     static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read,
@@ -100,6 +100,8 @@ internal sealed class Sessions(string codexHome, string claudeHome)
         }
         var folder = LocalPath(cwd);
         string fallback = folder == null ? "Session" : new DirectoryInfo(folder).Name;
+        if(folder==null && agent=="cursor")fallback=file.Directory?.Parent?.Name??fallback;
+        if(folder==null && agent=="gemini")fallback=file.Directory?.Parent?.Name??fallback;
         if (string.IsNullOrWhiteSpace(title)) title = fallback + " · " + id[^Math.Min(id.Length,8)..];
         return new(Guid.NewGuid().ToString("N"),agent,file.FullName,title,folder,stream.Length,file.LastWriteTimeUtc);
     }
@@ -108,15 +110,22 @@ internal sealed class Sessions(string codexHome, string claudeHome)
     {
         var all = new List<Session>();
         var titles = Titles(Path.Combine(codexHome,"session_index.jsonl"));
-        foreach (var (agent, dir) in new[]{("codex",Path.Combine(codexHome,"sessions")),
-                                         ("claude",Path.Combine(claudeHome,"projects"))}) {
+        var sources=new List<(string,string)>{("codex",Path.Combine(codexHome,"sessions")),
+                                         ("claude",Path.Combine(claudeHome,"projects"))};
+        if(otherHome!=null){
+            sources.Add(("cursor",Path.Combine(otherHome,".cursor","projects")));
+            sources.Add(("gemini",Path.Combine(otherHome,".gemini","tmp")));
+        }
+        foreach (var (agent,dir) in sources) {
             if (!Directory.Exists(dir)) continue;
             var options = new EnumerationOptions {
-                RecurseSubdirectories = true, MaxRecursionDepth = agent == "codex" ? 4 : 1,
+                RecurseSubdirectories = true, MaxRecursionDepth = agent == "claude" ? 1 : 4,
                 AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true
             };
             try {
-                var files = new DirectoryInfo(dir).EnumerateFiles("*.jsonl",options)
+                var files = new DirectoryInfo(dir).EnumerateFiles(agent=="gemini"?"session-*.json*":"*.jsonl",options)
+                    .Where(x=>agent!="gemini" || (x.Directory?.Name=="chats" && (x.Extension==".jsonl" || x.Extension==".json"&&x.Length<=16777216)))
+                    .Where(x=>agent!="cursor" || x.Directory?.Name=="agent-transcripts" || x.Directory?.Parent?.Name=="agent-transcripts")
                     .Where(x=>x.Directory?.Name!="subagents").OrderByDescending(x=>x.LastWriteTimeUtc).Take(2000);
                 foreach (var file in files) {
                     try {
@@ -137,6 +146,10 @@ internal sealed class Sessions(string codexHome, string claudeHome)
         const int head = 2*1024*1024, tail = 14*1024*1024;
         var length = stream.Length;
         bool partial = length > head+tail;
+        if (item.Agent=="gemini" && Path.GetExtension(item.File)==".json"){
+            if(partial)throw new InvalidOperationException("Use File to import this large Gemini export.");
+            return new(item,Block(stream,0,(int)length),false);
+        }
         var raw = partial ? Block(stream,0,head) + "\n" + Block(stream,length-tail,tail)
                           : Block(stream,0,(int)length);
         // Keep only message records before crossing the local webview boundary.
@@ -151,6 +164,10 @@ internal sealed class Sessions(string codexHome, string claudeHome)
                     if (kind is not ("response_item" or "event_msg") || !row.TryGetProperty("payload",out var p)) continue;
                     if (kind=="response_item" && (Value(p,"type")!="message" || Value(p,"role") is not ("assistant" or "user"))) continue;
                     if (kind=="event_msg" && Value(p,"type") is not ("agent_message" or "user_message")) continue;
+                } else if (item.Agent=="cursor") {
+                    if(Value(row,"role") is not ("user" or "assistant"))continue;
+                } else if(item.Agent=="gemini"){
+                    if(kind is not ("user" or "gemini"))continue;
                 } else if (kind is not ("assistant" or "user")) continue;
                 text.AppendLine(line);
             } catch (JsonException) {}
@@ -160,14 +177,14 @@ internal sealed class Sessions(string codexHome, string claudeHome)
 
     internal static string? Client(string agent)
     {
-        if (agent is not ("codex" or "claude")) return null;
+        if (agent is not ("codex" or "claude" or "gemini" or "opencode" or "cursor")) return null;
         var paths = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').ToList();
         paths.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".local","bin"));
         paths.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"npm"));
         foreach (string entry in paths) {
             var dir = LocalPath(entry.Trim('"'));
             if (dir == null) continue;
-            var native = Path.Combine(dir,agent+".exe");
+            var native = Path.Combine(dir,(agent=="cursor"?"cursor-agent":agent)+".exe");
             if (File.Exists(native)) return native;
             if (agent != "codex") continue;
             var npm = Path.Combine(dir,@"node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe");
@@ -176,7 +193,7 @@ internal sealed class Sessions(string codexHome, string claudeHome)
         return null;
     }
 
-    internal static ProcessStartInfo LaunchInfo(string binary, string folder, string prompt)
+    internal static ProcessStartInfo LaunchInfo(string binary, string folder, string prompt,string target="codex")
     {
         if (string.IsNullOrWhiteSpace(prompt) || prompt.TrimStart().StartsWith('-') ||
             prompt.Length>16000 || prompt.Contains('\0') || prompt.Count(c=>c is '"' or '\\') + prompt.Length + binary.Length > 32000)
@@ -187,6 +204,8 @@ internal sealed class Sessions(string codexHome, string claudeHome)
         var psi = new ProcessStartInfo(binary) {
             UseShellExecute=false, WorkingDirectory=folder, CreateNoWindow=false
         };
+        if(target=="gemini")psi.ArgumentList.Add("--prompt-interactive");
+        if(target=="opencode")psi.ArgumentList.Add("--prompt");
         psi.ArgumentList.Add(prompt);
         return psi;
     }

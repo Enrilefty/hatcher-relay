@@ -1,6 +1,6 @@
 # Hatcher Relay
 
-Take selected messages from Claude Code into Codex, or bring work back the other way. Review the exact text first. Start a fresh conversation with the context you chose.
+Move work between **Claude Code, Codex, Cursor, Gemini CLI and OpenCode**. Review selected messages, make a local summary and attach reusable project notes before starting a new conversation.
 
 **[Download for Windows x64](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay.exe)** · [Offline HTML](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay.html) · [CLI](#command-line) · [Examples](examples) · [MIT](LICENSE)
 
@@ -9,24 +9,44 @@ Take selected messages from Claude Code into Codex, or bring work back the other
 ## Windows desktop
 
 1. Open **Hatcher-Relay.exe**. This unsigned portable build includes .NET and uses the installed Microsoft Edge WebView2 Runtime. Windows may show a publisher warning.
-2. Select a local Codex or Claude Code session. Filter by agent or search by title or project. Use **Refresh** to pick up new sessions.
+2. Select a local session, open an export or paste notes. Filter by agent or search by title or project. Use **Refresh** to pick up new sessions.
 3. Use **Search messages** to find a decision or error. Review the selection and edit the preview. Check the project path and use **Change folder** if needed.
-4. Click **Transfer to Codex** or **Transfer to Claude Code**. Relay opens the destination CLI in the chosen folder with the preview as its first prompt. Check the terminal for login, trust prompts and the response.
+4. Choose the destination under **To** and click **Transfer**. Relay opens the destination CLI in the chosen folder with the preview as its first prompt. Check the terminal for login, trust prompts and the response.
 
 Direct transfer requires a trusted local project and the destination's Windows CLI executable. Sign in to the CLI first. The agent can send the preview to its provider, incur charges and use your existing agent permissions. Other local processes may see the prompt in the command line. The limit is 16,000 characters. Copy or save Markdown for manual use if the CLI is unavailable.
 
-Discovery runs locally on startup and refresh. It reads session headers and Codex titles in the Windows profile, respecting absolute `CODEX_HOME` and `CLAUDE_CONFIG_DIR` paths. It checks up to 2,000 recent JSONL files per agent. WSL profiles are separate. For a selected log larger than 16 MiB, Relay reads the first 2 MiB and last 14 MiB and flags the partial preview. Some sessions may have no readable messages.
+Discovery runs locally on startup and refresh. It reads session headers and Codex titles in the Windows profile, respecting absolute `CODEX_HOME` and `CLAUDE_CONFIG_DIR` paths. It checks up to 2,000 recent files per agent. WSL profiles are separate. For a selected JSONL log larger than 16 MiB, Relay reads the first 2 MiB and last 14 MiB and flags the partial preview. Import large JSON exports manually. Some sessions may have no readable messages.
+
+| Agent | Import or paste | Windows discovery | Direct launch |
+|---|---|---|---|
+| Codex | Message and event JSONL | Sessions | `codex.exe` |
+| Claude Code | Transcript JSONL | Projects | `claude.exe` |
+| Cursor | [Markdown](examples/cursor.md) with User and Cursor headings or transcript JSONL | Agent transcripts in .cursor/projects | `cursor-agent.exe` |
+| Gemini CLI | [Session JSON](examples/gemini.json) or message JSONL | Session files under .gemini/tmp in chats folders | `gemini.exe --prompt-interactive` |
+| OpenCode | [Session export](examples/opencode.json) with messages, info and parts | Import JSON through File | `opencode.exe --prompt` |
+
+Use the destination's interactive CLI only if your installed version supports the invocation above. Relay checks native executables and the Codex npm binary. For shell wrappers, incompatible versions or an editor-only installation, copy the preview into the agent. OpenCode's database is never opened. Examples are synthetic. Session formats and launch options can change.
 
 See the [Windows third-party notices](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/THIRD-PARTY-NOTICES.txt) for bundled components.
 
 ## Standalone browser app
 
 1. Save **Hatcher-Relay.html** from the [latest release](https://github.com/HatcherLabs/hatcher-relay/releases/latest) and open it in a browser. No server, extensions, account or API keys are needed. Try **Load example**.
-2. Drop a session file or paste notes. Relay detects common Claude Code and Codex JSONL formats. For plain notes, set the direction with the swap button.
+2. Drop a session file or paste notes. Choose the source for plain notes and select the destination under **To**.
 3. Select the messages you want, choose a character budget and edit the preview. If a conversation is long, inspect omissions before copying.
-4. Use **Copy for Codex** or **Copy for Claude Code** and paste into a new session in the intended project. The download button saves Markdown instead.
+4. Copy the preview and paste it into a new session in the intended project. The download button saves Markdown instead.
 
 Relay leaves the original conversation alone. It does not reconstruct native session history, transfer running processes, move code, grant permissions or call a model to summarize text.
+
+## Smart handoff and project memory
+
+Select **Smart handoff** for a local summary of the checked messages. It extracts short passages about the goal, decisions, errors, checks, follow-up work and recent requests. Bracketed numbers refer to the displayed message numbers. English and Romanian keyword rules can miss context or misclassify a sentence. Check the excerpts and edit the preview. No AI service or API key is involved. For long sessions choose **Select all** first if you want to include every loaded message.
+
+Open **Project memory** to write notes, **Draft from selection** or import up to 4,000 characters of UTF-8 text. **Add to preview** attaches notes to the current handoff. **Detach** removes them from the generated preview. Export Markdown to reuse the notes on another machine or with the CLI.
+
+On Windows, choose a project folder and use **Save on PC** to persist notes in plain text under `%LOCALAPPDATA%\HatcherRelay\Notes`. The filename is derived from the folder path. Sessions in that folder can reuse the notes across agents. They stay out of subsequent previews until explicitly attached. **Forget** deletes the saved copy only. Exported files, existing previews and clipboard contents remain. A moved or renamed project has a different key. Review notes before saving and avoid sensitive data.
+
+![A Smart handoff from Cursor to OpenCode with reviewed project notes](docs/smart.png)
 
 ## Find the messages that matter
 
@@ -52,11 +72,14 @@ git clone https://github.com/HatcherLabs/hatcher-relay.git
 cd hatcher-relay
 node relay.mjs preview examples/claude.jsonl --to codex
 node relay.mjs preview examples/codex.jsonl --to claude
+node relay.mjs preview examples/gemini.json --to cursor --smart
+node relay.mjs preview examples/opencode.json --to gemini --memory examples/memory.md
+node relay.mjs preview examples/cursor.md --to opencode --smart --select 1,2
 node relay.mjs preview examples/claude.jsonl --list-messages
 node relay.mjs preview examples/claude.jsonl --select 1,4 --limit 6000 --out ../review.md
 ```
 
-For your own project, run the script by absolute path **from that project's trusted worktree**. Use `list` to see recent matching paths, then pick a file explicitly.
+CLI `--smart` uses all loaded messages unless you provide `--select`. Both `preview` and `start` accept `--memory FILE`. For your own project, run the script by absolute path **from that project's trusted worktree**. Use `list` for Codex or Claude Code, then pick a file explicitly.
 
 ```sh
 node /path/to/relay.mjs list --from claude
@@ -112,7 +135,7 @@ dotnet run --project desktop-tests/Tests.csproj -c Release
 dotnet publish desktop/HatcherRelay.csproj -c Release -r win-x64 --self-contained true
 ```
 
-The desktop tests use synthetic sessions and stand-in executables for both agents. They compare the prompt, working directory and destination without sending messages to a provider.
+The desktop tests use synthetic sessions and stand-in executables for all five agents. They compare the prompt, working directory and destination without sending messages to a provider.
 
 Edit the shared parser in `lib/transfer.mjs` and the page in `web/`. Run `npm run build` to regenerate the single-file app, then `npm test` and `npm run demo`. The test suite checks the generated file, parser, project matching, CLI, Git drift and workflow evidence using synthetic inputs.
 

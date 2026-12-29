@@ -19,15 +19,18 @@ static class Program
 sealed class RelayWindow : Form
 {
     readonly WebView2 web = new() { Dock = DockStyle.Fill };
-    readonly Sessions profiles = Sessions.Local();
+    readonly Sessions profiles;
+    readonly ProjectNotes notes;
     List<Session> sessions = [];
     string? openKey;
     string? folder;
     bool busy;
     bool sent;
 
-    public RelayWindow()
+    public RelayWindow(ProjectNotes? storage=null,Sessions? index=null)
     {
+        notes=storage??ProjectNotes.Local();
+        profiles=index??Sessions.Local();
         Text = "Hatcher Relay";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(800,650);
@@ -89,6 +92,7 @@ sealed class RelayWindow : Form
                 sessions=await Task.Run(profiles.Scan);
                 openKey=null; folder=null;
                 Reply(new {kind="sessions",codex=Sessions.Client("codex")!=null,claude=Sessions.Client("claude")!=null,
+                    gemini=Sessions.Client("gemini")!=null,cursor=Sessions.Client("cursor")!=null,opencode=Sessions.Client("opencode")!=null,
                     rows=sessions.Select(s=>new {key=s.Key,agent=s.Agent,title=s.Title,folder=s.Folder,size=s.Size,modified=s.Modified})});
                 break;
             case "read":
@@ -97,23 +101,35 @@ sealed class RelayWindow : Form
                 var result=await Task.Run(()=>Sessions.Read(row));
                 openKey=id; folder=row.Folder; sent=false;
                 Reply(new {kind="session",key=id,agent=row.Agent,raw=result.Text,partial=result.Partial,
-                    folder,exists=Directory.Exists(folder)});
+                    folder,exists=Directory.Exists(folder),notes=notes.Read(folder)});
                 break;
             case "folder":
-                if (openKey==null) return;
+                var import=req.GetProperty("key").GetString()=="import";
+                if (!import && openKey==null) throw new InvalidOperationException("Select the project session again.");
                 using (var dialog=new FolderBrowserDialog {Description="Choose a trusted project for the new session",UseDescriptionForTitle=true}) {
-                    if (dialog.ShowDialog(this)==DialogResult.OK) folder=Sessions.LocalPath(dialog.SelectedPath);
+                    if (dialog.ShowDialog(this)==DialogResult.OK) {
+                        folder=Sessions.LocalPath(dialog.SelectedPath);
+                        if(import){openKey="import";sent=false;}
+                    } else {Reply(new {kind="cancel"});break;}
                 }
-                Reply(new {kind="folder",folder,exists=Directory.Exists(folder)});
+                Reply(new {kind="folder",folder,exists=Directory.Exists(folder),notes=notes.Read(folder)});
+                break;
+            case "memory":
+                if (folder==null || openKey==null || req.GetProperty("key").GetString()!=openKey)
+                    throw new InvalidOperationException("Choose a project folder first.");
+                var text=req.GetProperty("text").GetString() ?? throw new InvalidOperationException("Missing notes.");
+                notes.Save(folder,text);
+                Reply(new {kind="memory",notes=notes.Read(folder)});
                 break;
             case "launch":
                 var key=req.GetProperty("key").GetString();
                 if (openKey==null || key!=openKey || sent || folder==null) throw new InvalidOperationException("Select the project session again.");
-                var session=sessions.Single(s=>s.Key==openKey);
-                var target=session.Agent=="claude" ? "codex" : "claude";
+                var target=req.GetProperty("target").GetString()??"";
+                if (key!="import" && sessions.Single(s=>s.Key==openKey).Agent==target)
+                    throw new InvalidOperationException("Choose a different destination.");
                 var binary=Sessions.Client(target) ?? throw new InvalidOperationException("Destination CLI not detected. Use Copy instead.");
                 var prompt=req.GetProperty("prompt").GetString() ?? "";
-                var start=Sessions.LaunchInfo(binary,folder,prompt);
+                var start=Sessions.LaunchInfo(binary,folder,prompt,target);
                 using (var process=Process.Start(start)) {
                     if(process==null) throw new InvalidOperationException("The terminal could not start.");
                     sent=true;

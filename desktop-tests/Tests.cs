@@ -21,9 +21,9 @@ internal static class RelayTests
             }
             return 0;
         }
-        // The integration fixture's two destination executables are copies of this apphost.
-        if (Environment.GetEnvironmentVariable("RELAY_TEST_OUT") is string file && args.Length==1) {
-            File.WriteAllText(file,JsonSerializer.Serialize(new{cwd=Environment.CurrentDirectory,prompt=args[0],agent=Path.GetFileNameWithoutExtension(Environment.ProcessPath)}));
+        // All destination executables are isolated copies of this apphost.
+        if (Environment.GetEnvironmentVariable("RELAY_TEST_OUT") is string file && args.Length>0) {
+            File.WriteAllText(file,JsonSerializer.Serialize(new{cwd=Environment.CurrentDirectory,prompt=args.Last(),flags=args.SkipLast(1).ToArray(),agent=Path.GetFileNameWithoutExtension(Environment.ProcessPath)}));
             return 0;
         }
         string temp=Directory.CreateTempSubdirectory("relay-test-").FullName;
@@ -44,6 +44,18 @@ internal static class RelayTests
             var index=new Sessions(temp,temp);
             var items=index.Scan();
             Check(items.Count==2,"both agents, no subagents");
+            var cursor=Directory.CreateDirectory(Path.Combine(temp,".cursor","projects","project","agent-transcripts")).FullName;
+            var gemini=Directory.CreateDirectory(Path.Combine(temp,".gemini","tmp","project","chats")).FullName;
+            File.WriteAllText(Path.Combine(cursor,"fixture.jsonl"),"{\"role\":\"user\",\"message\":{\"content\":\"Cursor text\"}}");
+            File.WriteAllText(Path.Combine(gemini,"session-one.json"),"{\"messages\":[{\"type\":\"gemini\",\"content\":\"Gemini text\"}]}");
+            File.WriteAllText(Path.Combine(gemini,"session-two.jsonl"),"{\"type\":\"user\",\"content\":\"question\"}");
+            var more=new Sessions(temp,temp,temp).Scan();
+            Check(more.Count==5 && more.Where(x=>x.Agent=="cursor"||x.Agent=="gemini").All(x=>Sessions.Read(x).Text.Length>0),"Cursor and Gemini profile discovery");
+            var notes=new ProjectNotes(Path.Combine(temp,"notes"));
+            notes.Save(dir,"Private project note");
+            Check(notes.Read(dir)=="Private project note" && notes.Read(temp)=="","memory isolated by project");
+            notes.Save(dir,"");
+            Check(notes.Read(dir)=="","forget project notes");
             var log=Sessions.Read(items.Single(x=>x.Agent=="codex"));
             Check(log.Partial && log.Text.Split('\n',StringSplitOptions.RemoveEmptyEntries).Length==2,"bounded head and tail");
             Check(log.Session.Title=="Demo project"&&log.Session.Folder==dir,"index title and project");
@@ -55,18 +67,20 @@ internal static class RelayTests
                 try {Sessions.LaunchInfo(binary,dir,invalid); throw new Exception("accepted invalid input");}
                 catch(InvalidOperationException) {}
             }
-            foreach (var target in new[]{"codex","claude"})
-                File.Copy(binary,Path.Combine(AppContext.BaseDirectory,target+".exe"),true);
+            var targets=new[]{"codex","claude","cursor","gemini","opencode"};
+            string ClientName(string target)=>target=="cursor"?"cursor-agent":target;
+            foreach (var target in targets)
+                File.Copy(binary,Path.Combine(AppContext.BaseDirectory,ClientName(target)+".exe"),true);
             Environment.SetEnvironmentVariable("PATH",AppContext.BaseDirectory);
             Environment.SetEnvironmentVariable("CODEX_HOME",temp);
             Environment.SetEnvironmentVariable("CLAUDE_CONFIG_DIR",temp);
             Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER",Path.Combine(temp,"wv"));
             var result=Path.Combine(temp,"sent.json");
             Environment.SetEnvironmentVariable("RELAY_TEST_OUT",result);
-            foreach (var target in new[]{"codex","claude"})
-                Check(Sessions.Client(target)==Path.Combine(AppContext.BaseDirectory,target+".exe"),"isolated "+target+" fixture");
+            foreach (var target in targets)
+                Check(Sessions.Client(target)==Path.Combine(AppContext.BaseDirectory,ClientName(target)+".exe"),"isolated "+target+" fixture");
             ApplicationConfiguration.Initialize();
-            using var form=new RelayWindow();
+            using var form=new RelayWindow(notes,index);
             var view=(WebView2)form.Controls[0];
             form.ShowInTaskbar=false;
             form.Opacity=0;
@@ -84,11 +98,20 @@ internal static class RelayTests
                     }
                     await WaitFor("document.querySelectorAll('.historyRow').length===2");
                     Check(true,"WebView2 native message bridge and discovery");
-                    foreach(var target in new[]{"codex","claude"}){
+                    foreach(var target in targets){
                         var agent=target=="codex"?"claude":"codex";
                         await view.CoreWebView2.ExecuteScriptAsync($"document.getElementById('{agent}').click();document.querySelector('.historyRow').click()");
                         await WaitFor("document.querySelector('#launch:not([hidden]):enabled')");
+                        await view.CoreWebView2.ExecuteScriptAsync($"document.querySelector('#to select').value='{target}';document.querySelector('#to select').dispatchEvent(new Event('change'))");
+                        if(target=="codex"){
+                            await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('#memoryButton').click();document.querySelector('#memoryNotes').value='Keep CSV';document.querySelector('#saveMemory').click()");
+                            await WaitFor("document.querySelector('#memoryStatus').textContent.startsWith('Saved for')");
+                            await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('#attachMemory').click()");
+                            Check(notes.Read(dir)=="Keep CSV","memory persisted from Windows UI");
+                        }
+                        if(target=="claude")await WaitFor("document.querySelector('#memoryButton').textContent==='Memory saved'");
                         var preview=JsonSerializer.Deserialize<string>(await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('#editor').value"));
+                        Check(preview!.Contains("Keep CSV")== (target=="codex"),"only explicitly attached notes are sent");
                         Check(preview!.Contains(user),"selected session content");
                         await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('#findMessage').value='COLUMNS';document.querySelector('#findMessage').dispatchEvent(new Event('input'));document.querySelector('#selectedOnly').click()");
                         await WaitFor("document.querySelector('#messages mark')?.textContent==='columns'");
@@ -99,7 +122,9 @@ internal static class RelayTests
                         using var receipt=JsonDocument.Parse(File.ReadAllText(result));
                         var data=receipt.RootElement;
                         Check(data.GetProperty("prompt").GetString()==preview && data.GetProperty("cwd").GetString()==dir &&
-                          data.GetProperty("agent").GetString()==target,"click launches "+target+" with exact preview in selected project");
+                          data.GetProperty("agent").GetString()==ClientName(target),"click launches "+target+" with exact preview in selected project");
+                        var flags=data.GetProperty("flags").EnumerateArray().Select(x=>x.GetString());
+                        Check(string.Join(" ",flags)==(target=="gemini"?"--prompt-interactive":target=="opencode"?"--prompt":""),"destination flags");
                         File.Delete(result);
                         await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('#reset').click()");
                     }
