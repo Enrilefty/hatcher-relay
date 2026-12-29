@@ -44,6 +44,30 @@ test('exclusive prompt file and no overwrite',t=>{
   assert.match(readFileSync(out,'utf8'),/to Codex/);
 });
 
+test('commit checks bind to the saved workspace head, separate from a reported workflow',t=>{
+  const {dir,cwd}=project(t);
+  const out=join(dir,'saved'),file=join(out,'handoff.json');
+  run(['save',resolve('examples/task.json'),'--out',out],{cwd});
+  const snapshot=JSON.parse(readFileSync('examples/commit.json','utf8'));
+  const expected=JSON.parse(readFileSync(file,'utf8')).workspace.head;
+  const data=join(dir,'ci.json');
+  writeFileSync(data,JSON.stringify(snapshot));
+  const args=['check',file,'--ci','example/docs','--snapshot',data];
+  assert.equal(JSON.parse(run(args,{cwd}).stdout).commit.reason,'commit-unconfirmed');
+  snapshot.data.repository.object.oid=expected;
+  writeFileSync(data,JSON.stringify(snapshot));
+  writeFileSync(join(cwd,'new.txt'),'not part of the checked commit');
+  const r=JSON.parse(run(args,{cwd}).stdout);
+  assert.equal(r.workspace,'changed');
+  assert.equal(r.commit.state,'FAILURE');
+  assert.equal(r.commit.sha,expected);
+  assert.equal(r.commit.source,'snapshot');
+  assert.equal(r.authorizationTransferred,false);
+  run([...args,'--live'],{cwd,status:2});
+  run(['check',file,'--ci','example/docs'],{cwd,status:2});
+  run(['check',file,'--snapshot',data],{cwd,status:2});
+});
+
 test('launch cannot be confirmed by piping text',()=>{
   const r=spawnSync(process.execPath,[app,'start',demo,'--to','codex'],{input:'SEND\n',encoding:'utf8'});
   assert.equal(r.status,2);

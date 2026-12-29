@@ -10,7 +10,7 @@ Take selected messages from Claude Code into Codex, or bring work back the other
 
 1. Open **Hatcher-Relay.exe**. This unsigned portable build includes .NET and uses the installed Microsoft Edge WebView2 Runtime. Windows may show a publisher warning.
 2. Select a local Codex or Claude Code session. Filter by agent or search by title or project. Use **Refresh** to pick up new sessions.
-3. Review the selected messages and edit the preview. Check the project path and use **Change folder** if needed.
+3. Use **Search messages** to find a decision or error. Review the selection and edit the preview. Check the project path and use **Change folder** if needed.
 4. Click **Transfer to Codex** or **Transfer to Claude Code**. Relay opens the destination CLI in the chosen folder with the preview as its first prompt. Check the terminal for login, trust prompts and the response.
 
 Direct transfer requires a trusted local project and the destination's Windows CLI executable. Sign in to the CLI first. The agent can send the preview to its provider, incur charges and use your existing agent permissions. Other local processes may see the prompt in the command line. The limit is 16,000 characters. Copy or save Markdown for manual use if the CLI is unavailable.
@@ -27,6 +27,12 @@ See the [Windows third-party notices](https://github.com/HatcherLabs/hatcher-rel
 4. Use **Copy for Codex** or **Copy for Claude Code** and paste into a new session in the intended project. The download button saves Markdown instead.
 
 Relay leaves the original conversation alone. It does not reconstruct native session history, transfer running processes, move code, grant permissions or call a model to summarize text.
+
+## Find the messages that matter
+
+On Windows and in the browser, **Search messages** looks for a case-insensitive phrase in the loaded, filtered text. Each result highlights its first match. Selecting a result includes the whole message, subject to your preview budget. Clearing the search restores the full list.
+
+To transfer only a few messages, choose **Select none** before searching. Use **Select shown** to add matches across several searches. **Deselect shown** removes only visible matches. Clear the search and turn on **Selected only** to review everything you included. Filtering keeps your manual preview edits. Changing the selection asks before replacing them.
 
 ## Finding a conversation manually
 
@@ -76,6 +82,16 @@ The example finds two matching workflow runs with different outcomes. A matching
 
 A saved record can flag a different checkout, commit, branch, index or unstaged and untracked changes. A mismatch prevents `start` with that record. Git fingerprints are a local comparison, not a backup or proof of authenticity. A raw transcript has no Git fingerprint. The offline HTML app treats saved tasks as notes and cannot inspect the worktree.
 
+### Check CI for the saved commit
+
+Run this in the trusted checkout where the handoff was created. Replace the repository name with the intended GitHub repository. The command uses the exact saved `workspace.head` even if your branch has advanced. It reports local changes separately from GitHub's combined checks.
+
+```sh
+node relay.mjs check ../relay-checkpoint/handoff.json --ci HatcherLabs/hatcher-relay --live
+```
+
+Only `--live` contacts GitHub. It uses the authenticated GitHub CLI to read external CI statuses and check runs. For offline review, replace `--live` with `--snapshot FILE` containing a saved [GraphQL response](examples/commit.json). The repository and SHA must match. A missing or mismatched result is `UNKNOWN`. Check the reported state even on exit 0. The report lists up to 100 contexts and counts any omitted entries.
+
 ## Data handling and tradeoffs
 
 - The HTML file runs locally, makes no external requests and does not use browser storage. Clearing the app does not clear downloaded files or your clipboard.
@@ -100,6 +116,6 @@ The desktop tests use synthetic sessions and stand-in executables for both agent
 
 Edit the shared parser in `lib/transfer.mjs` and the page in `web/`. Run `npm run build` to regenerate the single-file app, then `npm test` and `npm run demo`. The test suite checks the generated file, parser, project matching, CLI, Git drift and workflow evidence using synthetic inputs.
 
-The Git and GitHub helpers in `vendor/agent-skills` come from [HatcherLabs/agent-skills at 098edc3](https://github.com/HatcherLabs/agent-skills/tree/098edc3cfd0a18db0e323cd46f52bec77a7d1f35/core) under the included MIT license.
+The Git and GitHub helpers in `vendor/agent-skills` come from [HatcherLabs/agent-skills at 71a5dda](https://github.com/HatcherLabs/agent-skills/tree/71a5dda0e77a7adcadb1a4845dc6e95703dc44d3/core) under the included MIT license.
 
 Contributions are welcome. For parser issues, include a **synthetic** minimal example with the same record structure and the expected visible text. Never attach a real conversation, credentials or private logs.

@@ -8,6 +8,7 @@ import {discover,executable} from './lib/local.mjs';
 import {read} from './vendor/agent-skills/base.mjs';
 import {compare,capture,persist,root} from './vendor/agent-skills/state.mjs';
 import {recover} from './vendor/agent-skills/github.mjs';
+import {commitStatus} from './vendor/agent-skills/status.mjs';
 
 const help = [
   'Hatcher Relay   /   Claude Code ↔ Codex',
@@ -17,6 +18,7 @@ const help = [
   '  node relay.mjs start FILE --to AGENT [--from AGENT]',
   '  node relay.mjs save DRAFT.json --out NEW_FOLDER',
   '  node relay.mjs check handoff.json [--runs runs.json | --live]',
+  '  node relay.mjs check handoff.json --ci OWNER/REPO (--snapshot FILE | --live)',
   '',
   'Preview and start support --select 1,3,4 (one-based), --limit 12000,',
   'and optional --runs FILE for saved Hatcher records. Start requires an',
@@ -29,7 +31,7 @@ async function main() {
   const [cmd,...args]=process.argv.slice(2);
   if (!cmd || ['help','--help','-h'].includes(cmd)) return console.log(help);
   const flags=new Map([
-    ['list',['from']], ['save',['out']],['check',['runs','live']],
+    ['list',['from']], ['save',['out']],['check',['runs','live','ci','snapshot']],
     ['preview',['from','to','select','limit','runs','out','list-messages']],
     ['start',['from','to','select','limit','runs']]
   ]);
@@ -55,9 +57,15 @@ async function main() {
     return console.log('Saved handoff.json and HANDOFF.md.');
   }
   function inspect(record) {
+    if(opt.snapshot&&!opt.ci) throw Error('--snapshot requires --ci OWNER/REPO.');
+    if(opt.ci && (opt.runs || Boolean(opt.snapshot)===Boolean(opt.live)))
+      throw Error('Use --ci with either --snapshot FILE or --live. Check workflow runs separately.');
     const changes=compare(record);
     let github=null;
-    if(opt.runs||opt.live) {
+    if(opt.ci){
+      const commit=commitStatus({repo:opt.ci,sha:record.workspace.head},{live:opt.live,input:opt.snapshot});
+      return {workspace:changes.length?'changed':'matched',changes,commit,authorizationTransferred:false};
+    }else if(opt.runs||opt.live) {
       if(!record.task.github) throw Error('No GitHub reference in this record.');
       github=recover(record.task.github,{live:opt.live,input:opt.runs});
     } else if(record.task.github) github={identity:'unchecked'};

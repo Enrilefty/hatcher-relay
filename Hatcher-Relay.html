@@ -144,12 +144,20 @@ html[data-desktop] .panel{min-height:480px}
 html[data-desktop] .actions{padding:12px 16px}
 html[data-desktop] .actions button{height:44px;font-size:16px}
 html[data-desktop] #editor{min-height:190px;height:clamp(210px,calc(100vh - 530px),550px);font-size:14px}
-html[data-desktop] #messages{height:clamp(250px,calc(100vh - 495px),540px)}
+html[data-desktop] #messages{height:clamp(200px,calc(100vh - 545px),490px)}
 html[data-desktop] footer{padding:14px 0;font-size:14px}
 html[data-desktop] summary{font-size:15px;padding:11px 18px}
 #library{display:flex;flex-direction:column;flex:1}
 .find,#agents{display:flex;padding:12px 15px 0;gap:8px}
 .find input{width:100%;padding:7px 12px;border:1px solid var(--line);border-radius:8px;font:15px "Segoe UI",sans-serif}
+#messageFilters input{min-width:0;flex:1}
+#selectedOnly{font-size:14px;min-height:36px;padding:0 12px;white-space:nowrap}
+#selectedOnly[aria-pressed=true]{color:#0a50b5;border-color:#629aef;background:var(--sky)}
+#review .line{flex-wrap:wrap;padding:6px 16px;gap:2px 8px}
+#count{font-size:13px;font-weight:600}
+#messages mark{background:#ffed9a;color:inherit;border-radius:2px}
+#messages .noResults{padding:24px 16px;border-top:1px solid #e6ebf2;color:var(--muted);font-size:14px}
+@media(max-width:400px){#messageFilters{padding:10px 10px 0;gap:6px}#messageFilters input{padding:7px;font-size:14px}#selectedOnly{font-size:13px;padding:0 8px}}
 #refresh{min-height:36px;font-size:22px;padding:0 11px}
 #agents{padding-top:10px;padding-bottom:10px;gap:5px}
 #agents button{white-space:pre;min-height:30px;font-size:13px;border:0;padding:0 9px;color:#58657a}
@@ -207,7 +215,11 @@ html[data-desktop] h2{font-size:19px}
 </div></div>
 <div id="paste" class="inner" hidden><textarea id="notes" placeholder="Paste messages, a session export or your own notes…" aria-label="Source text" spellcheck="false"></textarea><button id="use">Review text</button></div>
 <div id="review" hidden>
-<div class="line"><strong id="count"></strong><button class="link" id="toggle">Select all</button></div>
+<div class="find" id="messageFilters">
+<input type="search" id="findMessage" placeholder="Search messages" aria-label="Search loaded messages" maxlength="160" autocomplete="off" spellcheck="false">
+<button id="selectedOnly" aria-pressed="false">Selected only</button>
+</div>
+<div class="line"><strong id="count" aria-live="polite"></strong><button class="link" id="toggle">Select all</button></div>
 <div id="messages"></div>
 <div id="filters"></div>
 </div>
@@ -232,7 +244,7 @@ Open your home folder and look for the project's JSONL file. On Windows, paste <
 </main>
 <dialog id="info"><div class="bar"><h2>Using Relay</h2><button class="plain" id="close" aria-label="Close">✕</button></div>
 <div class="guide"><p><b>1. Choose a session.</b> Use the file picker, drop a JSONL file, or paste your own notes. Try the built-in example first. Relay switches direction for recognized transcripts.</p>
-<p><b>2. Review the selected messages.</b> Long sessions default to the first and last nine entries. Review any omissions and remove private information. Pattern filters can miss secrets. A saved Hatcher record is read as notes here. Use the CLI to verify Git state.</p>
+<p><b>2. Review the selected messages.</b> Long sessions default to the first and last nine entries. Search the loaded messages and use Selected only to review your choices. Filtering leaves the preview intact. Bulk selection applies to visible results. Review omissions and private information. Pattern filters can miss secrets. Use the CLI to verify the Git state of saved Hatcher records.</p>
 <p><b>3. Move the context.</b> Copy the preview into a fresh conversation in the target agent, or save a Markdown file. The agent may share your prompt with its provider. No files, permissions or running tools are moved.</p>
 <p>Files up to 64 MiB. No account, external requests or browser storage. Clearing the app does not clear the clipboard or downloaded files.</p></div></dialog>
 <script>'use strict';
@@ -399,6 +411,15 @@ const marks={
 const desktop=document.documentElement.dataset.desktop==='windows' && !!window.chrome?.webview;
 let source='claude', session=null, selected=new Set(), modified=false;
 const editor=get('editor');
+let visible=[], selectedOnly=false;
+const searchBox=get('findMessage');
+function updateSelection(){
+  const filtered=selectedOnly || !!searchBox.value.trim();
+  const all=visible.length>0 && visible.every(i=>selected.has(i));
+  get('count').textContent=selected.size+' of '+session.entries.length+' selected'+(filtered?' · '+visible.length+' shown':'');
+  get('toggle').disabled=!visible.length;
+  get('toggle').textContent=filtered?(all?'Deselect shown':'Select shown'):(all?'Select none':'Select all');
+}
 function message(str='',error=false){
   get('status').textContent=str;
   get('status').classList.toggle('error',error);
@@ -424,8 +445,7 @@ function render(){
     const result=compose({entries:session.entries,source,target:other(source),selected,limit:Number(get('budget').value)});
     editor.value=result.prompt;
     get('cut').textContent=result.shortened?'Middle omitted':'';
-    get('count').textContent=selected.size+' of '+session.entries.length+' selected';
-    get('toggle').textContent=selected.size===session.entries.length?'Select none':'Select all';
+    updateSelection();
   } else editor.value='';
   countChars();
 }
@@ -440,22 +460,64 @@ function tab(paste){
 function allowReset(){
   return !modified || confirm('Replace your handoff edits with a new preview?');
 }
+function resetSearch(){
+  searchBox.value='';
+  selectedOnly=false;
+  get('selectedOnly').setAttribute('aria-pressed','false');
+  visible=[];
+  get('messages').scrollTop=0;
+}
 function list(){
-  get('messages').replaceChildren();
+  const fragment=document.createDocumentFragment();
+  const term=searchBox.value.trim();
+  const needle=term?new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'iu'):null;
+  visible=[];
   session.entries.forEach(({role,text},i)=>{
+    if(selectedOnly && !selected.has(i))return;
+    const hit=needle?.exec(text);
+    if(needle && !hit)return;
+    visible.push(i);
     const label=document.createElement('label'), box=document.createElement('input');
     const desc=document.createElement('span'), name=document.createElement('b');
     box.type='checkbox';box.checked=selected.has(i);
     box.onchange=()=>{
       if(!allowReset()){box.checked=!box.checked;return;}
       if(box.checked) selected.add(i); else selected.delete(i);
+      if(selectedOnly)list();
       render();message();
     };
     name.textContent=(i+1)+' · '+(role==='user'?'User':role==='assistant'?agents[source]:role);
-    desc.className='excerpt';desc.append(name,document.createTextNode(text));
-    label.append(box,desc);get('messages').append(label);
+    desc.className='excerpt';desc.append(name);
+    if(hit){
+      const start=Math.max(0,hit.index-85), end=hit.index+hit[0].length;
+      const mark=document.createElement('mark');
+      mark.textContent=hit[0];
+      desc.append((start?'…':'')+text.slice(start,hit.index).replace(/\s+/g,' '),mark,
+        text.slice(end,end+200)+(end+200<text.length?'…':''));
+    }else desc.append(text);
+    label.append(box,desc);fragment.append(label);
   });
+  if(!visible.length){
+    const empty=document.createElement('p');
+    empty.className='noResults';
+    empty.textContent=selectedOnly&&!selected.size?'No messages selected. Turn off Selected only to see all messages.':
+      selectedOnly?'No selected messages match. Clear the search or turn off Selected only.':'No messages match this search.';
+    fragment.append(empty);
+  }
+  get('messages').replaceChildren(fragment);
+  updateSelection();
 }
+function filterMessages(){
+  if(!session)return;
+  get('messages').scrollTop=0;
+  list();
+}
+searchBox.oninput=filterMessages;
+get('selectedOnly').onclick=()=>{
+  selectedOnly=!selectedOnly;
+  get('selectedOnly').setAttribute('aria-pressed',String(selectedOnly));
+  filterMessages();
+};
 function load(raw,strict=false,example=false,local=null) {
   try {
     const next=parseSession(raw,{strict});
@@ -464,6 +526,7 @@ function load(raw,strict=false,example=false,local=null) {
     session=next;
     source=session.source||source;
     selected=suggested(session.entries);
+    resetSearch();
     get('dropbox').hidden=get('paste').hidden=true;
     get('notes').value='';
     get('locate').open=false;
@@ -481,7 +544,7 @@ function load(raw,strict=false,example=false,local=null) {
 function reset(){
   if(!allowReset())return;
   if(desktop) bindSession(null);
-  session=null;selected.clear();get('messages').replaceChildren();get('filters').textContent='';
+  session=null;selected.clear();resetSearch();get('messages').replaceChildren();get('filters').textContent='';
   get('file').value=get('notes').value='';tab(false);render();if(desktop) showLibrary(true);
 }
 async function file(f){
@@ -517,7 +580,8 @@ get('drop').ondrop=e=>{
 get('reset').onclick=reset;
 get('toggle').onclick=()=>{
   if(!allowReset())return;
-  selected=selected.size===session.entries.length?new Set():new Set(session.entries.map((_,i)=>i));
+  const clear=visible.every(i=>selected.has(i));
+  for(const i of visible)if(clear)selected.delete(i);else selected.add(i);
   list();render();message();
 };
 let previous=get('budget').value;

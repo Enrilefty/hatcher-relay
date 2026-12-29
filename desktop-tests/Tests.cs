@@ -90,6 +90,9 @@ internal static class RelayTests
                         await WaitFor("document.querySelector('#launch:not([hidden]):enabled')");
                         var preview=JsonSerializer.Deserialize<string>(await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('#editor').value"));
                         Check(preview!.Contains(user),"selected session content");
+                        await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('#findMessage').value='COLUMNS';document.querySelector('#findMessage').dispatchEvent(new Event('input'));document.querySelector('#selectedOnly').click()");
+                        await WaitFor("document.querySelector('#messages mark')?.textContent==='columns'");
+                        Check(preview==JsonSerializer.Deserialize<string>(await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('#editor').value")),"filter preserves prompt");
                         await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('#launch').click();document.querySelector('#launch').click()");
                         await WaitFor("document.querySelector('#launch').textContent==='Launch requested'");
                         for (int i=0;i<40&&!File.Exists(result);i++) await Task.Delay(100);

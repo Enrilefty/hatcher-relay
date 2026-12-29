@@ -29,7 +29,11 @@
 </div></div>
 <div id="paste" class="inner" hidden><textarea id="notes" placeholder="Paste messages, a session export or your own notes…" aria-label="Source text" spellcheck="false"></textarea><button id="use">Review text</button></div>
 <div id="review" hidden>
-<div class="line"><strong id="count"></strong><button class="link" id="toggle">Select all</button></div>
+<div class="find" id="messageFilters">
+<input type="search" id="findMessage" placeholder="Search messages" aria-label="Search loaded messages" maxlength="160" autocomplete="off" spellcheck="false">
+<button id="selectedOnly" aria-pressed="false">Selected only</button>
+</div>
+<div class="line"><strong id="count" aria-live="polite"></strong><button class="link" id="toggle">Select all</button></div>
 <div id="messages"></div>
 <div id="filters"></div>
 </div>
@@ -54,7 +58,7 @@ Open your home folder and look for the project's JSONL file. On Windows, paste <
 </main>
 <dialog id="info"><div class="bar"><h2>Using Relay</h2><button class="plain" id="close" aria-label="Close">✕</button></div>
 <div class="guide"><p><b>1. Choose a session.</b> Use the file picker, drop a JSONL file, or paste your own notes. Try the built-in example first. Relay switches direction for recognized transcripts.</p>
-<p><b>2. Review the selected messages.</b> Long sessions default to the first and last nine entries. Review any omissions and remove private information. Pattern filters can miss secrets. A saved Hatcher record is read as notes here. Use the CLI to verify Git state.</p>
+<p><b>2. Review the selected messages.</b> Long sessions default to the first and last nine entries. Search the loaded messages and use Selected only to review your choices. Filtering leaves the preview intact. Bulk selection applies to visible results. Review omissions and private information. Pattern filters can miss secrets. Use the CLI to verify the Git state of saved Hatcher records.</p>
 <p><b>3. Move the context.</b> Copy the preview into a fresh conversation in the target agent, or save a Markdown file. The agent may share your prompt with its provider. No files, permissions or running tools are moved.</p>
 <p>Files up to 64 MiB. No account, external requests or browser storage. Clearing the app does not clear the clipboard or downloaded files.</p></div></dialog>
 <script>/*APP*/</script>

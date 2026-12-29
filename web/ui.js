@@ -24,6 +24,15 @@ const marks={
 const desktop=document.documentElement.dataset.desktop==='windows' && !!window.chrome?.webview;
 let source='claude', session=null, selected=new Set(), modified=false;
 const editor=get('editor');
+let visible=[], selectedOnly=false;
+const searchBox=get('findMessage');
+function updateSelection(){
+  const filtered=selectedOnly || !!searchBox.value.trim();
+  const all=visible.length>0 && visible.every(i=>selected.has(i));
+  get('count').textContent=selected.size+' of '+session.entries.length+' selected'+(filtered?' · '+visible.length+' shown':'');
+  get('toggle').disabled=!visible.length;
+  get('toggle').textContent=filtered?(all?'Deselect shown':'Select shown'):(all?'Select none':'Select all');
+}
 function message(str='',error=false){
   get('status').textContent=str;
   get('status').classList.toggle('error',error);
@@ -49,8 +58,7 @@ function render(){
     const result=compose({entries:session.entries,source,target:other(source),selected,limit:Number(get('budget').value)});
     editor.value=result.prompt;
     get('cut').textContent=result.shortened?'Middle omitted':'';
-    get('count').textContent=selected.size+' of '+session.entries.length+' selected';
-    get('toggle').textContent=selected.size===session.entries.length?'Select none':'Select all';
+    updateSelection();
   } else editor.value='';
   countChars();
 }
@@ -65,22 +73,64 @@ function tab(paste){
 function allowReset(){
   return !modified || confirm('Replace your handoff edits with a new preview?');
 }
+function resetSearch(){
+  searchBox.value='';
+  selectedOnly=false;
+  get('selectedOnly').setAttribute('aria-pressed','false');
+  visible=[];
+  get('messages').scrollTop=0;
+}
 function list(){
-  get('messages').replaceChildren();
+  const fragment=document.createDocumentFragment();
+  const term=searchBox.value.trim();
+  const needle=term?new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'iu'):null;
+  visible=[];
   session.entries.forEach(({role,text},i)=>{
+    if(selectedOnly && !selected.has(i))return;
+    const hit=needle?.exec(text);
+    if(needle && !hit)return;
+    visible.push(i);
     const label=document.createElement('label'), box=document.createElement('input');
     const desc=document.createElement('span'), name=document.createElement('b');
     box.type='checkbox';box.checked=selected.has(i);
     box.onchange=()=>{
       if(!allowReset()){box.checked=!box.checked;return;}
       if(box.checked) selected.add(i); else selected.delete(i);
+      if(selectedOnly)list();
       render();message();
     };
     name.textContent=(i+1)+' · '+(role==='user'?'User':role==='assistant'?agents[source]:role);
-    desc.className='excerpt';desc.append(name,document.createTextNode(text));
-    label.append(box,desc);get('messages').append(label);
+    desc.className='excerpt';desc.append(name);
+    if(hit){
+      const start=Math.max(0,hit.index-85), end=hit.index+hit[0].length;
+      const mark=document.createElement('mark');
+      mark.textContent=hit[0];
+      desc.append((start?'…':'')+text.slice(start,hit.index).replace(/\s+/g,' '),mark,
+        text.slice(end,end+200)+(end+200<text.length?'…':''));
+    }else desc.append(text);
+    label.append(box,desc);fragment.append(label);
   });
+  if(!visible.length){
+    const empty=document.createElement('p');
+    empty.className='noResults';
+    empty.textContent=selectedOnly&&!selected.size?'No messages selected. Turn off Selected only to see all messages.':
+      selectedOnly?'No selected messages match. Clear the search or turn off Selected only.':'No messages match this search.';
+    fragment.append(empty);
+  }
+  get('messages').replaceChildren(fragment);
+  updateSelection();
 }
+function filterMessages(){
+  if(!session)return;
+  get('messages').scrollTop=0;
+  list();
+}
+searchBox.oninput=filterMessages;
+get('selectedOnly').onclick=()=>{
+  selectedOnly=!selectedOnly;
+  get('selectedOnly').setAttribute('aria-pressed',String(selectedOnly));
+  filterMessages();
+};
 function load(raw,strict=false,example=false,local=null) {
   try {
     const next=parseSession(raw,{strict});
@@ -89,6 +139,7 @@ function load(raw,strict=false,example=false,local=null) {
     session=next;
     source=session.source||source;
     selected=suggested(session.entries);
+    resetSearch();
     get('dropbox').hidden=get('paste').hidden=true;
     get('notes').value='';
     get('locate').open=false;
@@ -106,7 +157,7 @@ function load(raw,strict=false,example=false,local=null) {
 function reset(){
   if(!allowReset())return;
   if(desktop) bindSession(null);
-  session=null;selected.clear();get('messages').replaceChildren();get('filters').textContent='';
+  session=null;selected.clear();resetSearch();get('messages').replaceChildren();get('filters').textContent='';
   get('file').value=get('notes').value='';tab(false);render();if(desktop) showLibrary(true);
 }
 async function file(f){
@@ -142,7 +193,8 @@ get('drop').ondrop=e=>{
 get('reset').onclick=reset;
 get('toggle').onclick=()=>{
   if(!allowReset())return;
-  selected=selected.size===session.entries.length?new Set():new Set(session.entries.map((_,i)=>i));
+  const clear=visible.every(i=>selected.has(i));
+  for(const i of visible)if(clear)selected.delete(i);else selected.add(i);
   list();render();message();
 };
 let previous=get('budget').value;
