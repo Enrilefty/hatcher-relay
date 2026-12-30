@@ -1,6 +1,6 @@
 # Hatcher Relay
 
-[![Hatcher CI Linux status](https://hatcher.host/opensource/ci/hatcher-relay.svg)](https://hatcher.host/opensource/ci/) · [First contributions](https://github.com/HatcherLabs/hatcher-relay/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+[![Hatcher CI Linux status](https://hatcher.host/opensource/ci/hatcher-relay.svg)](https://hatcher.host/opensource/ci/) · [First contributions](https://github.com/HatcherLabs/hatcher-relay/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [Listed in Awesome AI Dev Tools](https://github.com/PierrunoYT/awesome-ai-dev-tools#agent-extensions)
 
 Move work between **Claude Code, Codex, Cursor, Gemini CLI and OpenCode**. Review selected messages, make a local summary and attach reusable project notes before starting a new conversation.
 
