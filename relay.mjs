@@ -39,6 +39,7 @@ async function main() {
     ['start',['from','to','select','limit','runs','smart','memory']]
   ]);
   if(!flags.has(cmd)) throw Error('Unknown command. Run with --help.');
+  if(args.length===1 && ['--help','-h'].includes(args[0])) return console.log(help);
   const options=Object.fromEntries(flags.get(cmd).map(k=>[k,{type:['live','list-messages','smart'].includes(k)?'boolean':'string',multiple:true}]));
   let parsed;
   try {parsed=parseArgs({args,options,allowPositionals:true});} catch {throw Error('Invalid options. See --help.');}
