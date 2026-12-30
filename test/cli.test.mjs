@@ -23,6 +23,23 @@ function project(t) {
   git('commit','--allow-empty','-qm','initial');
   return {dir,cwd};
 }
+test('a supported command with just a help flag prints the top-level help',()=>{
+  const help=run(['--help']).stdout;
+  assert.match(help,/node relay\.mjs preview/);
+  for(const cmd of ['list','save','check','preview','start']){
+    for(const flag of ['--help','-h']){
+      const result=run([cmd,flag]);
+      assert.equal(result.stdout,help);
+      assert.equal(result.stderr,'');
+    }
+  }
+});
+
+test('a help flag does not hide unknown commands or invalid options',()=>{
+  assert.match(run(['unknown','--help'],{status:2}).stderr,/Unknown command/);
+  run(['preview','--help','--unknown'],{status:2});
+});
+
 test('select messages by number',()=>{
   const listing=JSON.parse(run(['preview',demo,'--list-messages']).stdout);
   assert.equal(listing.length,4);
