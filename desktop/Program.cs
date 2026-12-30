@@ -24,16 +24,20 @@ sealed class RelayWindow : Form
     List<Session> sessions = [];
     string? openKey;
     string? folder;
+    readonly Library library;
+    static Library DefaultLibrary()=>new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HatcherRelay","Library"));
+    Selection? selection;
     bool busy;
     bool sent;
 
-    public RelayWindow(ProjectNotes? storage=null,Sessions? index=null)
+    public RelayWindow(ProjectNotes? storage=null,Sessions? index=null,Library? state=null)
     {
         notes=storage??ProjectNotes.Local();
         profiles=index??Sessions.Local();
         Text = "Hatcher Relay";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(800,650);
+        library=state??DefaultLibrary();
         Size = new Size(1240,880);
         Controls.Add(web);
         Shown += async (_,_) => await Init();
@@ -96,10 +100,19 @@ sealed class RelayWindow : Form
                     Reply(new {kind="summary",summary=""});
                 }
                 break;
+            case "updates":
+                library.Save("updates",req.GetProperty("enabled").GetBoolean()?"yes":"no");
+                goto case "scan";
+            case "wsl":
+                library.Save("wsl",req.GetProperty("enabled").GetBoolean()?"yes":"no");
+                goto case "scan";
             case "scan":
                 sessions=await Task.Run(profiles.Scan);
-                openKey=null; folder=null;
-                Reply(new {kind="sessions",codex=Sessions.Client("codex")!=null,claude=Sessions.Client("claude")!=null,
+                var wsl=library.Get("wsl")=="yes";
+                if(wsl)sessions=sessions.Concat(await Task.Run(Library.Linux)).OrderByDescending(x=>x.Modified).ToList();
+                var update=await library.Update();
+                openKey=null; folder=null; selection=null;
+                Reply(new {kind="sessions",wsl,update,updates=library.Get("updates")=="yes",codex=Sessions.Client("codex")!=null,claude=Sessions.Client("claude")!=null,
                     gemini=Sessions.Client("gemini")!=null,cursor=Sessions.Client("cursor")!=null,opencode=Sessions.Client("opencode")!=null,
                     rows=sessions.Select(s=>new {key=s.Key,agent=s.Agent,title=s.Title,folder=s.Folder,size=s.Size,modified=s.Modified})});
                 break;
@@ -107,8 +120,8 @@ sealed class RelayWindow : Form
                 var id=req.GetProperty("key").GetString();
                 var row=sessions.SingleOrDefault(x=>x.Key==id) ?? throw new InvalidOperationException("Refresh the session list.");
                 var result=await Task.Run(()=>Sessions.Read(row));
-                openKey=id; folder=row.Folder; sent=false;
-                Reply(new {kind="session",key=id,agent=row.Agent,raw=result.Text,partial=result.Partial,
+                selection=result; openKey=id; folder=row.Folder; sent=false;
+                Reply(new {kind="session",key=id,agent=row.Agent,raw=result.Text,offset=library.Offset(result),partial=result.Partial,
                     folder,exists=Directory.Exists(folder),notes=notes.Read(folder)});
                 break;
             case "folder":
@@ -146,7 +159,7 @@ sealed class RelayWindow : Form
                         Reply(new {kind="closed",code=process.ExitCode});
                         break;
                     }
-                    Reply(new {kind="launched",pid=process.Id});
+                    Reply(new {kind="launched",unsaved=key!="import"&&selection!=null&&!library.Mark(selection),pid=process.Id});
                 }
                 break;
         }

@@ -1,0 +1,26 @@
+{
+  "name": "hatcher-relay",
+  "displayName": "Hatcher Relay",
+  "publisher": "HatcherLabs",
+  "version": "0.6.0",
+  "description": "Review selected text before sending it to a coding agent.",
+  "license": "MIT",
+  "repository": "https://github.com/HatcherLabs/hatcher-relay",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./extension.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "hatcherRelay.transfer",
+        "title": "Hatcher Relay: Transfer Selection"
+      }
+    ]
+  }
+}

@@ -15,7 +15,7 @@ function reviewed(){
   return safe;
 }
 get('memoryButton').onclick=()=>{
-  const local=desktop&&active?.folder&&active.exists;
+  const local=desktop&&!portable&&active?.folder&&active.exists;
   get('memoryScope').textContent=local?'Saved locally for '+active.folder+'. Attach notes explicitly to share them.':
     'Export notes as a Markdown file for this project. Import that file when you switch agents.';
   get('saveMemory').hidden=!local;

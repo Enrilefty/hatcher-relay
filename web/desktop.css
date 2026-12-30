@@ -91,3 +91,8 @@ html[data-desktop] #editor{height:clamp(170px,calc(100vh - 580px),500px)}
   .round{margin:0 4px}
   #options{padding:8px 10px}
 }
+
+.catalogTools{display:flex;align-items:center;gap:12px;padding:8px 16px;flex-wrap:wrap;font-size:13px}
+.catalogTools select{flex:1;min-width:120px;max-width:100%;padding:6px;border:1px solid #8794a5;border-radius:6px;color:inherit;background:inherit}
+.catalogTools input{width:auto;height:auto;vertical-align:middle}
+#newVersion,#continueTransfer{margin:6px 16px;font-size:14px}

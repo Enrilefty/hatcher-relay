@@ -116,7 +116,7 @@ get('generate').onclick=async()=>{
   get('generate').disabled=get('modelName').disabled=true;
   get('modelNote').textContent='Summarizing locally…';
   const data={model,preview:clean(pending)};
-  if(desktop)return request('ollama',data);
+  if(desktop&&!portable)return request('ollama',data);
   try{finishSummary(await window.relayModel(data));}catch{finishSummary('');}
 };
 get('accept').onclick=()=>{

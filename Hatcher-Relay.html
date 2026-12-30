@@ -223,6 +223,11 @@ html[data-desktop] #editor{height:clamp(170px,calc(100vh - 580px),500px)}
   .round{margin:0 4px}
   #options{padding:8px 10px}
 }
+
+.catalogTools{display:flex;align-items:center;gap:12px;padding:8px 16px;flex-wrap:wrap;font-size:13px}
+.catalogTools select{flex:1;min-width:120px;max-width:100%;padding:6px;border:1px solid #8794a5;border-radius:6px;color:inherit;background:inherit}
+.catalogTools input{width:auto;height:auto;vertical-align:middle}
+#newVersion,#continueTransfer{margin:6px 16px;font-size:14px}
 #theme,#archive{font:24px/1 "Segoe UI Symbol",sans-serif;width:34px;border-radius:10px}
 #archive{font-size:27px}
 #reviewBar{display:flex;align-items:center;padding:0 20px 10px;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
@@ -262,7 +267,9 @@ html[data-desktop] #editor{height:clamp(170px,calc(100vh - 580px),500px)}
 <div id="library" hidden>
 <div class="find"><input id="query" type="search" placeholder="Search projects and sessions" aria-label="Search projects and sessions" autocomplete="off"><button id="refresh" title="Refresh sessions" aria-label="Refresh sessions">↻</button></div>
 <div id="agents"><button id="all" aria-pressed="true">All</button><button id="claude">Claude Code</button><button id="codex">Codex</button><button id="cursor">Cursor</button><button id="gemini">Gemini CLI</button></div>
-<div id="history" aria-live="polite"></div></div>
+<div class="catalogTools"><select id="projects" aria-label="Filter by project"></select><label id="linux" hidden><input type="checkbox" id="wsl"> WSL</label><label><input id="updates" type="checkbox"> Check GitHub for updates</label></div>
+<div id="newVersion" hidden></div>
+<div id="history"  aria-live="polite"></div></div>
 <div id="dropbox" class="inner">
 <div id="drop">
 <i data-icon="upload"></i>
@@ -293,7 +300,8 @@ Open your home folder and look for the project's JSONL file. On Windows, paste <
 <div id="empty"><i data-icon="pages"></i><h3>Your preview will appear here</h3><p>Review and edit before copying.</p></div>
 <textarea id="editor" aria-label="Edit handoff preview" spellcheck="false" hidden></textarea>
 <div id="tools" hidden><label>Budget <select id="budget"><option value="3000">3k</option><option value="6000">6k</option><option value="12000" selected>12k</option><option value="24000">24k</option><option value="64000">64k</option></select></label><span id="cut"></span><button class="link" id="restore">Regenerate</button></div>
-<div id="reviewBar" hidden><span id="estimate" title="Rough estimate using four characters per token. Compared with selected excerpts before budget trimming."></span><button class="link" id="ai" hidden>Ollama</button><button class="link" id="keep">Save to history</button></div>
+<button class="link" hidden id="continueTransfer">Continue from last transfer</button>
+<div id="reviewBar"  hidden><span id="estimate" title="Rough estimate using four characters per token. Compared with selected excerpts before budget trimming."></span><button class="link" id="ai" hidden>Ollama</button><button class="link" id="keep">Save to history</button></div>
 <div id="destination" hidden>
 <div class="line"><strong id="project"></strong><button class="link" id="choose">Change folder</button></div>
 <p id="notice"></p>
@@ -585,7 +593,8 @@ const marks={
   claude:'<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">'+Array.from({length:13},(_,i)=>'<path d="M18 18L'+(17+i%3)+' '+(1+i%4)+'" transform="rotate('+(i*360/13)+' 18 18)" stroke="#ea6228" stroke-linecap="round" stroke-width="'+(2.4+i%3*0.6)+'"/>').join('')+'</svg>',
   codex:'<svg width="40" height="34" viewBox="0 0 40 34" aria-hidden="true"><rect width="40" height="34" rx="8" fill="#146aff"/><path d="m10 10 7 7-7 7m11 0h9" fill="none" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
-const desktop=document.documentElement.dataset.desktop==='windows' && !!window.chrome?.webview;
+const portable=document.documentElement.dataset.desktop==='portable';
+const desktop=portable || document.documentElement.dataset.desktop==='windows' && !!window.chrome?.webview;
 let destination='codex', smart=false, memory='', savedNotes='';
 const agentList=Object.keys(agents);
 for(const name of agentList) if(!marks[name]) marks[name]='<span class="agentMark '+name+'">'+agents[name][0]+'</span>';
@@ -822,6 +831,7 @@ function request(kind,data={}) {
   document.body.classList.add('waiting');
   get('refresh').disabled=true;
   updateLaunch();
+  if(portable)return window.relayRequest({kind,...data});
   window.chrome.webview.postMessage({kind,...data});
 }
 function showLibrary(open) {
@@ -842,7 +852,7 @@ function drawHistory(){
   const target=get('history');
   target.replaceChildren();
   const search=get('query').value.toLowerCase().trim();
-  const found=catalog.filter(row=>(filter==='all'||filter===row.agent) &&
+  const found=catalog.filter(row=>(!get('projects').value || row.folder===get('projects').value) && (filter==='all'||filter===row.agent) &&
       [row.title,row.folder,agents[row.agent]].join(' ').toLowerCase().includes(search));
   for (const id of ['all','claude','codex','cursor','gemini']){
     const count=id==='all'?catalog.length:catalog.filter(x=>x.agent===id).length;
@@ -886,6 +896,8 @@ function drawHistory(){
 }
 function bindSession(row) {
   active=row;sent=false;
+  get('continueTransfer').hidden=true;
+  get('choose').hidden=portable;
   showLibrary(false);
   get('reset').textContent=active?'← Sessions':'Clear';
   const compact=!!row;
@@ -919,12 +931,31 @@ function receive({data}) {
     else message(data.error,true);
   }
   if(data.kind==='sessions'){
+    const projects=get('projects'),previous=projects.value;
+    const groups=new Map();
+    for(const {folder} of data.rows)if(folder)groups.set(folder,(groups.get(folder)||0)+1);
+    projects.replaceChildren(new Option('All projects · '+groups.size,''));
+    for(const [path,count] of groups)projects.add(new Option(path+' ('+count+')',path));
+    if(groups.has(previous))projects.value=previous;
+    get('updates').checked=!!data.updates;get('wsl').checked=!!data.wsl;
+    get('newVersion').hidden=!data.update;
+    get('newVersion').textContent=data.update?'Relay '+data.update+' available at github.com/HatcherLabs/hatcher-relay/releases':'';
     catalog=data.rows; clients={codex:data.codex,claude:data.claude,cursor:data.cursor,gemini:data.gemini,opencode:data.opencode};
     if(catalog.length && filter==='all'){source=catalog[0].agent;direction();}
     drawHistory();
   }
   if(data.kind==='session'){
-    load(data.raw,true,false,{key:data.key,agent:data.agent,folder:data.folder,exists:data.exists,partial:data.partial,notes:data.notes});
+    function openPart(delta){
+      const row={key:data.key,agent:data.agent,folder:data.folder,exists:data.exists,partial:data.partial,notes:data.notes};
+      load(delta?data.raw.slice(data.offset):data.raw,true,false,row);
+      if(active!==row)return;
+      const button=get('continueTransfer');
+      button.hidden=!data.offset;
+      button.disabled=data.offset===data.raw.length;
+      button.textContent=button.disabled?'No new messages':delta?'Show full conversation':'Continue from last transfer';
+      button.onclick=()=>openPart(!delta);
+    }
+    openPart(false);
   }
   if(data.kind==='folder'&&active){
     if(active.folder!==data.folder){
@@ -942,13 +973,18 @@ function receive({data}) {
   }
   if(data.kind==='launched'||data.kind==='closed'){
     sent=true;
-    if(data.kind==='launched')message('Started '+agents[destination]+' in a new terminal.');
+    if(data.unsaved)message('Launch requested. Checkpoint could not be saved.',true);
+    else if(data.kind==='launched')message('Started '+agents[destination]+' in a new terminal.');
     else message('Terminal exited with code '+data.code+'. Check the CLI before retrying.',true);
   }
   updateLaunch();
 }
 function initDesktop(){
-  window.chrome.webview.addEventListener('message',receive);
+  get('projects').onchange=()=>filterSource('all');
+  get('linux').hidden=portable;
+  for(const id of ['updates','wsl'])get(id).onchange=()=>request(id,{enabled:get(id).checked});
+  setInterval(()=>{if(!document.hidden&&!session&&!waiting&&!get('library').hidden&&!document.querySelector('dialog[open]'))request('scan');},60000);
+  if(!portable)window.chrome.webview.addEventListener('message',receive);
   get('sessiontab').hidden=false;
   get('sessiontab').onclick=()=>showLibrary(true);
   for(const id of ['all','claude','codex','cursor','gemini']) get(id).onclick=()=>filterSource(id);
@@ -984,7 +1020,7 @@ function reviewed(){
   return safe;
 }
 get('memoryButton').onclick=()=>{
-  const local=desktop&&active?.folder&&active.exists;
+  const local=desktop&&!portable&&active?.folder&&active.exists;
   get('memoryScope').textContent=local?'Saved locally for '+active.folder+'. Attach notes explicitly to share them.':
     'Export notes as a Markdown file for this project. Import that file when you switch agents.';
   get('saveMemory').hidden=!local;
@@ -1167,7 +1203,7 @@ get('generate').onclick=async()=>{
   get('generate').disabled=get('modelName').disabled=true;
   get('modelNote').textContent='Summarizing locally…';
   const data={model,preview:clean(pending)};
-  if(desktop)return request('ollama',data);
+  if(desktop&&!portable)return request('ollama',data);
   try{finishSummary(await window.relayModel(data));}catch{finishSummary('');}
 };
 get('accept').onclick=()=>{

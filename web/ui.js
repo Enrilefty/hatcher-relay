@@ -21,7 +21,8 @@ const marks={
   claude:'<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">'+Array.from({length:13},(_,i)=>'<path d="M18 18L'+(17+i%3)+' '+(1+i%4)+'" transform="rotate('+(i*360/13)+' 18 18)" stroke="#ea6228" stroke-linecap="round" stroke-width="'+(2.4+i%3*0.6)+'"/>').join('')+'</svg>',
   codex:'<svg width="40" height="34" viewBox="0 0 40 34" aria-hidden="true"><rect width="40" height="34" rx="8" fill="#146aff"/><path d="m10 10 7 7-7 7m11 0h9" fill="none" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
-const desktop=document.documentElement.dataset.desktop==='windows' && !!window.chrome?.webview;
+const portable=document.documentElement.dataset.desktop==='portable';
+const desktop=portable || document.documentElement.dataset.desktop==='windows' && !!window.chrome?.webview;
 let destination='codex', smart=false, memory='', savedNotes='';
 const agentList=Object.keys(agents);
 for(const name of agentList) if(!marks[name]) marks[name]='<span class="agentMark '+name+'">'+agents[name][0]+'</span>';

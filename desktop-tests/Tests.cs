@@ -81,7 +81,11 @@ internal static class RelayTests
             foreach (var target in targets)
                 Check(Sessions.Client(target)==Path.Combine(AppContext.BaseDirectory,ClientName(target)+".exe"),"isolated "+target+" fixture");
             ApplicationConfiguration.Initialize();
-            using var form=new RelayWindow(notes,index);
+            var storage=new Library(Path.Combine(temp,"storage"));
+            log=Sessions.Read(items.Single(x=>x.Agent=="claude"));
+            Check(storage.Mark(log)&&storage.Offset(log with {Text=log.Text+"more"})==log.Text.Length,"append checkpoint");
+            Check(storage.Offset(log with {Text="changed"})==0&&storage.Offset(log with {Partial=true})==0,"ignore stale checkpoint");
+            using var form=new RelayWindow(notes,index,storage);
             var view=(WebView2)form.Controls[0];
             form.ShowInTaskbar=false;
             form.Opacity=0;

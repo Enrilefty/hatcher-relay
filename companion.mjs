@@ -4,14 +4,16 @@ import {readFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {library} from './lib/library.mjs';
 import {summarize} from './lib/model.mjs';
 
-export async function companion(run=summarize) {
+export async function companion(run=summarize,handle=library()) {
   const path='/'+randomBytes(24).toString('hex')+'/';
   const page=readFileSync(new URL('./Hatcher-Relay.html',import.meta.url),'utf8')
+    .replace('<html lang="en">','<html lang="en" data-desktop="portable">')
     .replace("connect-src 'none'","connect-src 'self'")
     .replace('/*COMPANION*/',()=>{
-      return "window.relayModel=async payload=>{const r=await fetch('./summary',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),redirect:'error'});if(!r.ok)throw Error();return (await r.json()).summary;};";
+      return "window.relayRequest=async payload=>{try{const r=await fetch('./library',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),redirect:'error'});if(!r.ok)throw Error();receive({data:await r.json()});}catch{receive({data:{kind:'error',error:'Check the file, project, CLI and terminal. Refresh sessions to retry.'}});}};window.relayModel=async payload=>{const r=await fetch('./summary',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),redirect:'error'});if(!r.ok)throw Error();return (await r.json()).summary;};";
     });
   let origin,busy=false;
   const server=createServer(async(req,res)=>{
@@ -25,7 +27,7 @@ export async function companion(run=summarize) {
       res.setHeader('Content-Type','text/html; charset=utf-8');
       return end(200,page);
     }
-    if(req.url!==path+'summary'||req.method!=='POST')return end(404);
+    if(![path+'summary',path+'library'].includes(req.url)||req.method!=='POST')return end(404);
     if(req.headers.origin!==origin||req.headers['content-type']!=='application/json')return end(403);
     if(busy)return end(429);
     busy=true;
@@ -37,7 +39,12 @@ export async function companion(run=summarize) {
         if(length>400000)return end(413);
         chunks.push(chunk);
       }
-      const {model,preview}=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const payload=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if(req.url===path+'library'){
+        res.setHeader('Content-Type','application/json');
+        return end(200,JSON.stringify(await handle(payload)));
+      }
+      const {model,preview}=payload;
       const summary=await run(model,preview);
       res.setHeader('Content-Type','application/json');
       end(200,JSON.stringify({summary}));

@@ -4,7 +4,13 @@ Move work between **Claude Code, Codex, Cursor, Gemini CLI and OpenCode**. Revie
 
 **[Download for Windows x64](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay.exe)** · [Offline HTML](https://github.com/HatcherLabs/hatcher-relay/releases/latest/download/Hatcher-Relay.html) · [macOS and Linux](#macos-and-linux) · [CLI](#command-line) · [Examples](examples) · [MIT](LICENSE)
 
-![Reviewing a sample Claude Code session before launching Codex on Windows](docs/desktop.png)
+![Reviewing a synthetic handoff offline](docs/relay.gif)
+
+## What's new in 0.6.0
+
+Filter sessions by project across agents. While visible, the library refreshes every minute. After a launch, **Continue from last transfer** loads messages appended to the source since the last opened snapshot. This tracks the end of the source even if you deselected or edited excerpts. Reopen the full conversation to recover omissions. Partial or rewritten sources fall back to full review. Local checkpoints store lengths and digests under %LOCALAPPDATA%/HatcherRelay/Library or ~/.hatcher-relay. Optional update checks request the latest release tag from GitHub on launch and once per day while open. No automatic installation.
+
+Run **npx hatcher-relay preview FILE --to codex** with a Claude Code transcript. See [VS Code](vscode) for editor transfers.
 
 ## Windows desktop
 
@@ -15,7 +21,7 @@ Move work between **Claude Code, Codex, Cursor, Gemini CLI and OpenCode**. Revie
 
 Direct transfer requires a trusted local project and the destination's Windows CLI executable. Sign in to the CLI first. The agent can send the preview to its provider, incur charges and use your existing agent permissions. Other local processes may see the prompt in the command line. The limit is 16,000 characters. Copy or save Markdown for manual use if the CLI is unavailable.
 
-Discovery runs locally on startup and refresh. It reads session headers and Codex titles in the Windows profile, respecting absolute `CODEX_HOME` and `CLAUDE_CONFIG_DIR` paths. It checks up to 2,000 recent files per agent. WSL profiles are separate. For a selected JSONL log larger than 16 MiB, Relay reads the first 2 MiB and last 14 MiB and flags the partial preview. Import large JSON exports manually. Some sessions may have no readable messages.
+Discovery runs locally on startup and refresh. It reads session headers and Codex titles in the Windows profile, respecting absolute `CODEX_HOME` and `CLAUDE_CONFIG_DIR` paths. It checks up to 2,000 recent files per agent. Enable **WSL** to include Codex and Claude from default user homes in installed distributions. This may start WSL. Choose a trusted Windows project before launching from these sessions. For a selected JSONL log larger than 16 MiB, Relay reads the first 2 MiB and last 14 MiB and flags the partial preview. Import large JSON exports manually. Some sessions may have no readable messages.
 
 | Agent | Import or paste | Windows discovery | Direct launch |
 |---|---|---|---|
@@ -46,7 +52,7 @@ Relay leaves the original conversation alone. It does not reconstruct native ses
 sh Relay.command
 ```
 
-The launcher opens the app in your browser. If it does not open, use the local link printed in the terminal. Stop it with Ctrl+C. Each launch uses a new loopback port and private URL. Keep that URL private. This edition uses manual file import, paste, copy and Markdown export. Automatic session discovery and direct launches from the graphical interface are Windows features. The portable launcher was checked on Linux under WSL. macOS testing is welcome.
+The launcher opens the app in your browser. If it does not open, use the local link printed in the terminal. Stop it with Ctrl+C. Each launch uses a new loopback port and private URL. Keep that URL private. The companion discovers up to 500 recent Codex and Claude sessions each. Direct transfer requires a local project, the destination on PATH and Terminal on macOS or x-terminal-emulator, GNOME Terminal or xterm on Linux. On macOS a private temporary launch script briefly holds the prompt. Terminal launch does not confirm delivery. The portable launcher was checked on Linux under WSL. macOS testing is welcome.
 
 ## Review and history
 

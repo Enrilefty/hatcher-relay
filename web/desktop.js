@@ -6,6 +6,7 @@ function request(kind,data={}) {
   document.body.classList.add('waiting');
   get('refresh').disabled=true;
   updateLaunch();
+  if(portable)return window.relayRequest({kind,...data});
   window.chrome.webview.postMessage({kind,...data});
 }
 function showLibrary(open) {
@@ -26,7 +27,7 @@ function drawHistory(){
   const target=get('history');
   target.replaceChildren();
   const search=get('query').value.toLowerCase().trim();
-  const found=catalog.filter(row=>(filter==='all'||filter===row.agent) &&
+  const found=catalog.filter(row=>(!get('projects').value || row.folder===get('projects').value) && (filter==='all'||filter===row.agent) &&
       [row.title,row.folder,agents[row.agent]].join(' ').toLowerCase().includes(search));
   for (const id of ['all','claude','codex','cursor','gemini']){
     const count=id==='all'?catalog.length:catalog.filter(x=>x.agent===id).length;
@@ -70,6 +71,8 @@ function drawHistory(){
 }
 function bindSession(row) {
   active=row;sent=false;
+  get('continueTransfer').hidden=true;
+  get('choose').hidden=portable;
   showLibrary(false);
   get('reset').textContent=active?'← Sessions':'Clear';
   const compact=!!row;
@@ -103,12 +106,31 @@ function receive({data}) {
     else message(data.error,true);
   }
   if(data.kind==='sessions'){
+    const projects=get('projects'),previous=projects.value;
+    const groups=new Map();
+    for(const {folder} of data.rows)if(folder)groups.set(folder,(groups.get(folder)||0)+1);
+    projects.replaceChildren(new Option('All projects · '+groups.size,''));
+    for(const [path,count] of groups)projects.add(new Option(path+' ('+count+')',path));
+    if(groups.has(previous))projects.value=previous;
+    get('updates').checked=!!data.updates;get('wsl').checked=!!data.wsl;
+    get('newVersion').hidden=!data.update;
+    get('newVersion').textContent=data.update?'Relay '+data.update+' available at github.com/HatcherLabs/hatcher-relay/releases':'';
     catalog=data.rows; clients={codex:data.codex,claude:data.claude,cursor:data.cursor,gemini:data.gemini,opencode:data.opencode};
     if(catalog.length && filter==='all'){source=catalog[0].agent;direction();}
     drawHistory();
   }
   if(data.kind==='session'){
-    load(data.raw,true,false,{key:data.key,agent:data.agent,folder:data.folder,exists:data.exists,partial:data.partial,notes:data.notes});
+    function openPart(delta){
+      const row={key:data.key,agent:data.agent,folder:data.folder,exists:data.exists,partial:data.partial,notes:data.notes};
+      load(delta?data.raw.slice(data.offset):data.raw,true,false,row);
+      if(active!==row)return;
+      const button=get('continueTransfer');
+      button.hidden=!data.offset;
+      button.disabled=data.offset===data.raw.length;
+      button.textContent=button.disabled?'No new messages':delta?'Show full conversation':'Continue from last transfer';
+      button.onclick=()=>openPart(!delta);
+    }
+    openPart(false);
   }
   if(data.kind==='folder'&&active){
     if(active.folder!==data.folder){
@@ -126,13 +148,18 @@ function receive({data}) {
   }
   if(data.kind==='launched'||data.kind==='closed'){
     sent=true;
-    if(data.kind==='launched')message('Started '+agents[destination]+' in a new terminal.');
+    if(data.unsaved)message('Launch requested. Checkpoint could not be saved.',true);
+    else if(data.kind==='launched')message('Started '+agents[destination]+' in a new terminal.');
     else message('Terminal exited with code '+data.code+'. Check the CLI before retrying.',true);
   }
   updateLaunch();
 }
 function initDesktop(){
-  window.chrome.webview.addEventListener('message',receive);
+  get('projects').onchange=()=>filterSource('all');
+  get('linux').hidden=portable;
+  for(const id of ['updates','wsl'])get(id).onchange=()=>request(id,{enabled:get(id).checked});
+  setInterval(()=>{if(!document.hidden&&!session&&!waiting&&!get('library').hidden&&!document.querySelector('dialog[open]'))request('scan');},60000);
+  if(!portable)window.chrome.webview.addEventListener('message',receive);
   get('sessiontab').hidden=false;
   get('sessiontab').onclick=()=>showLibrary(true);
   for(const id of ['all','claude','codex','cursor','gemini']) get(id).onclick=()=>filterSource(id);

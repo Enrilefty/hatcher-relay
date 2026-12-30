@@ -1,15 +1,28 @@
 {
-  "name": "@hatcherlabs/hatcher-relay",
-  "version": "0.5.0",
+  "name": "hatcher-relay",
+  "version": "0.6.0",
   "type": "module",
-  "private": true,
   "license": "MIT",
   "description": "Prepare local handoffs for Claude Code, Codex, Cursor, Gemini CLI and OpenCode.",
-  "bin": {"hatcher-relay": "./relay.mjs"},
-  "engines": {"node": ">=22"},
+  "bin": {
+    "hatcher-relay": "./relay.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "node tools/build.mjs",
     "test": "node tools/build.mjs --check && node --test",
     "demo": "node relay.mjs preview examples/claude.jsonl --to codex"
-  }
+  },
+  "repository": "github:HatcherLabs/hatcher-relay",
+  "files": [
+    "relay.mjs",
+    "lib",
+    "vendor",
+    "examples",
+    "companion.mjs",
+    "Hatcher-Relay.html",
+    "Relay.command"
+  ]
 }
